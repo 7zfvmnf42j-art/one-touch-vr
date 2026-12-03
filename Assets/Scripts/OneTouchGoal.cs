@@ -9,6 +9,8 @@ public class OneTouchGoal : MonoBehaviour
     [SerializeField] private int teamId;
     private bool recentlyScored;
 
+    public void ConfigureTeam(int id) => teamId = id;
+
     private void Reset()
     {
         GetComponent<BoxCollider>().isTrigger = true;
