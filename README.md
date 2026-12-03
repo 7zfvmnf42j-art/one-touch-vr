@@ -2,34 +2,32 @@
 
 A new VR football game for Meta Quest, starting with Quest 3S.
 
-## Vision
-A fast, responsive VR football game with its own identity. Inspired by the pick-up-and-play feel of VR football games, with original presentation and gameplay.
-
-## First playable milestone
-- VR-ready training pitch
-- Ball with Rigidbody-based physics
-- Two goals and basic score tracking
-- Player locomotion through XR Origin
-- Simple training scene builder
-- Quest/Android OpenXR project foundation
+## Current prototype milestone
+- Training pitch, ball physics, goals and basic score tracking
+- Basic OpenXR-compatible first-person player rig
+- Left stick movement and right stick turning
+- Tracked controller visuals used as virtual feet
+- Trigger-and-swing kick prototype: press a controller trigger while moving that controller into the ball
 
 ## Project status
-Early prototype foundation. This repository is a source project, **not an installable APK yet**.
+Early source prototype only. This repository is **not an installable APK** and has not yet been compiled or tested in Unity or on Quest hardware.
 
 ## Requirements
 - Unity 6 (6000.0)
 - Android Build Support, Android SDK & NDK, OpenJDK
-- XR Interaction Toolkit
-- XR Plug-in Management
-- OpenXR Plugin
+- XR Plug-in Management and OpenXR Plugin
+- Input System package (included in the project manifest)
 
-## Getting started
-1. Open this folder in Unity 6.
-2. Let Unity resolve packages.
-3. Enable Android Build Support in Unity Hub.
-4. In Project Settings > XR Plug-in Management, enable OpenXR for Android.
-5. In OpenXR settings, enable the Meta Quest support feature group available in your installed package version.
-6. Run the menu item **ONE TOUCH > Build Training Scene**.
-7. Add the generated scene to Build Profiles and test on a Quest headset.
+## Setup
+1. Open the project in Unity 6 and let packages resolve.
+2. In Project Settings > XR Plug-in Management, enable OpenXR for Android.
+3. Enable the Meta Quest feature group available in your installed OpenXR package.
+4. Open the menu item **ONE TOUCH > Build Training Scene**.
+5. Add `Assets/Scenes/TrainingGround.unity` to the Android Build Profile and test on Quest.
 
-The scene builder creates a simple pitch, goals, ball, lighting and a basic scoreboard. Controller-based kicking and full match logic are planned for later milestones.
+## Prototype controls
+- Left thumbstick: move.
+- Right thumbstick horizontal: turn.
+- Either controller trigger: kick when the tracked controller is moving and close to the ball.
+
+The controller spheres are temporary debug visuals, not final feet or player models. The rig uses Unity XR device tracking directly; this is a basic prototype and still needs headset validation, comfort tuning, proper controller bindings, and visual polish.
