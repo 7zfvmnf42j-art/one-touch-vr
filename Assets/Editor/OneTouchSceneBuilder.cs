@@ -32,7 +32,7 @@ public static class OneTouchSceneBuilder
 
         var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         ball.name = "MatchBall";
-        ball.transform.position = new Vector3(0, 0.22f, 0);
+        ball.transform.position = new Vector3(0, 0.11f, 0);
         ball.transform.localScale = Vector3.one * 0.22f;
         ball.GetComponent<Renderer>().sharedMaterial = white;
         var ballBody = ball.AddComponent<Rigidbody>();
