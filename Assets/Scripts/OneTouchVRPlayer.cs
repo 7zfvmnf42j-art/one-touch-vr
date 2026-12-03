@@ -22,6 +22,7 @@ public class OneTouchVRPlayer : MonoBehaviour
     [SerializeField] private float kickPower = 0.8f;
 
     private CharacterController character;
+    private InputDevice headDevice;
     private InputDevice leftDevice;
     private InputDevice rightDevice;
     private Vector3 verticalVelocity;
@@ -41,6 +42,7 @@ public class OneTouchVRPlayer : MonoBehaviour
     private void Update()
     {
         RefreshDevices();
+        UpdateHeadPose();
         UpdateTrackedPose(leftDevice, leftHand, ref previousLeft, ref leftWasPressed);
         UpdateTrackedPose(rightDevice, rightHand, ref previousRight, ref rightWasPressed);
 
@@ -65,10 +67,21 @@ public class OneTouchVRPlayer : MonoBehaviour
 
     private void RefreshDevices()
     {
+        if (!headDevice.isValid)
+            headDevice = InputDevices.GetDeviceAtXRNode(XRNode.Head);
         if (!leftDevice.isValid)
             leftDevice = InputDevices.GetDeviceAtXRNode(XRNode.LeftHand);
         if (!rightDevice.isValid)
             rightDevice = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+    }
+
+    private void UpdateHeadPose()
+    {
+        if (headCamera == null || !headDevice.isValid) return;
+        if (headDevice.TryGetFeatureValue(CommonUsages.devicePosition, out Vector3 headPosition))
+            headCamera.transform.localPosition = headPosition;
+        if (headDevice.TryGetFeatureValue(CommonUsages.deviceRotation, out Quaternion headRotation))
+            headCamera.transform.localRotation = headRotation;
     }
 
     private void UpdateTrackedPose(InputDevice device, Transform hand, ref Vector3 previousPosition, ref bool wasPressed)
