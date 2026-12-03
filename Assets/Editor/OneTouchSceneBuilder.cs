@@ -9,6 +9,9 @@ public static class OneTouchSceneBuilder
     [MenuItem("ONE TOUCH/Build Training Scene")]
     public static void BuildTrainingScene()
     {
+        if (!AssetDatabase.IsValidFolder("Assets/Scenes"))
+            AssetDatabase.CreateFolder("Assets", "Scenes");
+
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         scene.name = "TrainingGround";
 
@@ -44,7 +47,7 @@ public static class OneTouchSceneBuilder
 
         EditorSceneManager.SaveScene(scene, "Assets/Scenes/TrainingGround.unity");
         AssetDatabase.Refresh();
-        Debug.Log("ONE TOUCH training scene created. Add an XR Origin prefab before headset testing.");
+        Debug.Log("ONE TOUCH training scene created. Add an XR Origin before headset testing.");
     }
 
     private static void CreateGoal(string name, Vector3 position, int teamId)
@@ -55,20 +58,20 @@ public static class OneTouchSceneBuilder
         var trigger = root.AddComponent<BoxCollider>();
         trigger.isTrigger = true;
         trigger.size = new Vector3(4.5f, 2.4f, 1.2f);
-        root.AddComponent<OneTouchGoal>();
+        root.AddComponent<OneTouchGoal>().ConfigureTeam(teamId);
 
-        CreatePost(root.transform, new Vector3(-2.25f, 1.2f, 0));
-        CreatePost(root.transform, new Vector3(2.25f, 1.2f, 0));
-        CreatePost(root.transform, new Vector3(0, 2.4f, 0));
+        CreatePost(root.transform, new Vector3(-2.25f, 1.2f, 0), new Vector3(0.12f, 2.4f, 0.12f));
+        CreatePost(root.transform, new Vector3(2.25f, 1.2f, 0), new Vector3(0.12f, 2.4f, 0.12f));
+        CreatePost(root.transform, new Vector3(0, 2.4f, 0), new Vector3(4.5f, 0.12f, 0.12f));
     }
 
-    private static void CreatePost(Transform parent, Vector3 localPosition)
+    private static void CreatePost(Transform parent, Vector3 localPosition, Vector3 localScale)
     {
         var post = GameObject.CreatePrimitive(PrimitiveType.Cube);
         post.name = "GoalFrame";
         post.transform.SetParent(parent, false);
         post.transform.localPosition = localPosition;
-        post.transform.localScale = new Vector3(0.12f, 0.12f, 0.12f);
+        post.transform.localScale = localScale;
         post.GetComponent<Renderer>().sharedMaterial = MakeMaterial(Color.white);
     }
 
