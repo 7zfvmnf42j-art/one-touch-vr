@@ -85,16 +85,24 @@ jobs:
           rm -rf godot-one-touch/android/build
           mkdir -p godot-one-touch/android/build
           unzip -q "$TEMPLATE" -d godot-one-touch/android/build
-          MANIFEST="godot-one-touch/android/build/app/src/main/AndroidManifest.xml"
-          test -f "$MANIFEST"
           set -euxo pipefail
+          echo "Extracted Android template files:"
+          find godot-one-touch/android/build -maxdepth 7 -type f | sort | head -200
+          MANIFEST="$(find godot-one-touch/android/build -type f -name AndroidManifest.xml -print -quit)"
+          if [ -z "$MANIFEST" ]; then
+            echo "ERROR: AndroidManifest.xml was not found in the extracted Godot template."
+            exit 1
+          fi
+          export MANIFEST
+          echo "Using manifest: $MANIFEST"
           echo "Manifest before patch:"
           sed -n '1,220p' "$MANIFEST"
           python3 -u - <<'PY'
           from pathlib import Path
+          import os
           import xml.etree.ElementTree as ET
 
-          manifest = Path("godot-one-touch/android/build/app/src/main/AndroidManifest.xml")
+          manifest = Path(os.environ["MANIFEST"])
           android = "http://schemas.android.com/apk/res/android"
           ET.register_namespace("android", android)
           ET.register_namespace("tools", "http://schemas.android.com/tools")
