@@ -104,12 +104,24 @@ jobs:
           def attr(name):
               return "{" + android + "}" + name
 
-          # Locate application anywhere in the parsed tree because some Godot
-          # Android templates wrap the manifest payload in an extra node.
-          app = next((node for node in root.iter() if local_name(node.tag) == "application"), None)
+          # Android requires <application> and <uses-feature> to be direct
+          # children of <manifest>. Prefer the direct application node. If a
+          # template variant nests it, move the existing node to the manifest
+          # root rather than indexing a descendant in root's child list.
+          app = next((node for node in list(root) if local_name(node.tag) == "application"), None)
           if app is None:
-              app = ET.SubElement(root, "application")
-              print("Template had no application node; created a minimal application node for the Quest export.")
+              nested_app = next((node for node in root.iter() if local_name(node.tag) == "application"), None)
+              if nested_app is not None:
+                  for parent in root.iter():
+                      if nested_app in list(parent):
+                          parent.remove(nested_app)
+                          break
+                  root.append(nested_app)
+                  app = nested_app
+                  print("Moved nested application node to the manifest root.")
+              else:
+                  app = ET.SubElement(root, "application")
+                  print("Template had no application node; created a minimal application node for the Quest export.")
 
           feature_name = "android.hardware.vr.headtracking"
           if not any(local_name(node.tag) == "uses-feature" and node.get(attr("name")) == feature_name for node in root):
