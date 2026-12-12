@@ -112,7 +112,7 @@ func _make_controller(parent: Node3D, node_name: String, hand: StringName, tint:
 	var controller := XRController3D.new()
 	controller.name = node_name
 	controller.tracker = hand
-	controller.pose = &"default_pose"
+	controller.pose = &"default"
 	parent.add_child(controller)
 	# Controllers are tracking inputs only. The visible boots are placed on the
 	# avatar's clamped virtual feet, never on the hand-tracked controller nodes.
@@ -290,9 +290,9 @@ func _update_avatar_attachment() -> void:
 	# virtual feet stay on the pitch and can lift, but never pass the waist/head.
 	var left_ankle := Vector3(-0.13, 0.08, 0.0)
 	var right_ankle := Vector3(0.13, 0.08, 0.0)
-	if left_controller and left_controller.get_is_active():
+	if left_controller:
 		left_ankle = _clamped_foot_target(left_controller.global_position, head_height, -0.13)
-	if right_controller and right_controller.get_is_active():
+	if right_controller:
 		right_ankle = _clamped_foot_target(right_controller.global_position, head_height, 0.13)
 	var hip_height := maxf(0.35, head_height - 0.78)
 	var left_hip := Vector3(-0.13, hip_height, 0.0)
