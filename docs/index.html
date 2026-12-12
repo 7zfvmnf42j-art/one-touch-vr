@@ -334,7 +334,12 @@ const lastFootWorld=[new THREE.Vector3(),new THREE.Vector3()];
 const footVelocity=[new THREE.Vector3(),new THREE.Vector3()];
 const footWasTracked=[false,false];
 const neutralControllerLocal=[null,null];
+const controllerTracked=[false,false];
 const footKickCooldown=[0,0];
+controllers.forEach((c,i)=>{
+  c.addEventListener('connected',e=>{controllerTracked[i]=true;neutralControllerLocal[i]=null;footWasTracked[i]=false;c.userData.inputSource=e.data;});
+  c.addEventListener('disconnected',()=>{controllerTracked[i]=false;neutralControllerLocal[i]=null;footWasTracked[i]=false;c.userData.inputSource=null;});
+});
 const shortsMesh=new THREE.Mesh(new THREE.BoxGeometry(.42,.22,.28),M(0x17212a));
 shortsMesh.position.set(0,.82,.02);localLegs.add(shortsMesh);
 function limbMesh(radius){const m=new THREE.Mesh(new THREE.CylinderGeometry(radius*.82,radius,1,12),M(0xf0eee4));m.castShadow=true;localLegs.add(m);return m}
@@ -374,51 +379,44 @@ function update(dt){
       }
       if(src.handedness==='right'&&Math.abs(x)>.35)rig.rotation.y-=x*dt*1.8;
     }
-    // Calibrate the controller's starting pose so boots begin at the player's feet.
-    // Controller movement then moves the boots freely in 3D, without stretching the leg bones.
+    // Wait for a real tracked Quest controller pose before calibrating each foot.
     for(let i=0;i<2;i++){
       const ctl=controllers[i],parts=legParts[i];
-      if(!ctl)continue;
+      if(!ctl || !controllerTracked[i] || !ctl.userData.inputSource)continue;
       const controllerWorld=new THREE.Vector3();ctl.getWorldPosition(controllerWorld);
       const controllerLocal=rig.worldToLocal(controllerWorld.clone()).sub(localLegs.position);
-      if(!neutralControllerLocal[i])neutralControllerLocal[i]=controllerLocal.clone();
+      if(!neutralControllerLocal[i]){neutralControllerLocal[i]=controllerLocal.clone();footWasTracked[i]=false;}
       const side=i===0?-1:1;
       const footLocal=new THREE.Vector3(side*.14,.10,-.12)
-        .add(controllerLocal.clone().sub(neutralControllerLocal[i]));
-      const toFoot=footLocal.clone().sub(parts.hip);
-      const thighLength=.43,shinLength=.43,maxReach=thighLength+shinLength-.015;
-      const distance=toFoot.length();
-      const reach=Math.min(distance,maxReach);
-      const dir=distance>.001?toFoot.normalize():new THREE.Vector3(0,-1,0);
-      const ankle=parts.hip.clone().addScaledVector(dir,reach);
-      let bend=new THREE.Vector3(0,0,1).projectOnPlane(dir);
-      if(bend.lengthSq()<.001)bend=new THREE.Vector3(1,0,0).projectOnPlane(dir);
-      bend.normalize();
-      const half=reach*.5;
-      const knee=parts.hip.clone().addScaledVector(dir,half)
-        .addScaledVector(bend,Math.sqrt(Math.max(0,thighLength*thighLength-half*half)));
-      placeLimb(parts.upper,parts.hip,knee);
-      placeLimb(parts.lower,knee,ankle);
-      parts.knee.position.copy(knee);
-      parts.ankleJoint.position.copy(ankle);
+        .add(controllerLocal.clone().sub(neutralControllerLocal[i]).multiplyScalar(1.25));
       footGroups[i].position.copy(footLocal);
       const q=new THREE.Quaternion();ctl.getWorldQuaternion(q);
       footGroups[i].quaternion.copy(rig.quaternion).invert().multiply(q);
+      const toFoot=footLocal.clone().sub(parts.hip);
+      const thighLength=.43,shinLength=.43,distance=toFoot.length();
+      const reach=Math.min(distance,thighLength+shinLength-.012);
+      const dir=distance>.001?toFoot.normalize():new THREE.Vector3(0,-1,0);
+      const along=(thighLength*thighLength-shinLength*shinLength+reach*reach)/(2*Math.max(reach,.001));
+      const bendAmount=Math.sqrt(Math.max(0,thighLength*thighLength-along*along));
+      let bend=new THREE.Vector3(0,0,1).projectOnPlane(dir);
+      if(bend.lengthSq()<.001)bend=new THREE.Vector3(1,0,0).projectOnPlane(dir);
+      bend.normalize();
+      const knee=parts.hip.clone().addScaledVector(dir,along).addScaledVector(bend,bendAmount);
+      const ankle=parts.hip.clone().addScaledVector(dir,reach);
+      placeLimb(parts.upper,parts.hip,knee);placeLimb(parts.lower,knee,ankle);
+      parts.knee.position.copy(knee);parts.ankleJoint.position.copy(ankle);
       const bootWorld=rig.localToWorld(footLocal.clone().add(localLegs.position));
       if(footWasTracked[i]){
         footVelocity[i].copy(bootWorld).sub(lastFootWorld[i]).multiplyScalar(1/Math.max(dt,.001));
         const toBall=ball.position.clone().sub(bootWorld);
         if(footKickCooldown[i]<=0 && toBall.length()<.235 && footVelocity[i].length()>1.0){
-          const kickDir=footVelocity[i].clone().normalize();
-          velocity.addScaledVector(kickDir,Math.min(10,footVelocity[i].length()*.72));
-          velocity.y=Math.max(velocity.y,Math.max(.5,footVelocity[i].y*.55));
-          footKickCooldown[i]=.22;
+          velocity.addScaledVector(footVelocity[i].clone().normalize(),Math.min(10,footVelocity[i].length()*.72));
+          velocity.y=Math.max(velocity.y,Math.max(.5,footVelocity[i].y*.55));footKickCooldown[i]=.22;
         }
       }
       lastFootWorld[i].copy(bootWorld);footWasTracked[i]=true;
       footKickCooldown[i]=Math.max(0,footKickCooldown[i]-dt);
     }
-  }
   // Ball physics
   velocity.y-=9.8*dt;ball.position.addScaledVector(velocity,dt);
   if(ball.position.y<.11){ball.position.y=.11;
