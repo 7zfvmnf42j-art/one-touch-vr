@@ -81,12 +81,17 @@ jobs:
       - name: Prepare Quest Gradle template and VR manifest
         run: |
           set -euxo pipefail
-          # Let Godot install its own Gradle template so it writes the
-          # version metadata required by the Android exporter.
+          # Mirror Godot 4.6.2's own install_android_template_from_file():
+          # the Gradle sources go in android/build and the matching version
+          # identifier is written to android/.build_version.
+          TEMPLATE="$HOME/.local/share/godot/export_templates/4.6.2.stable/android_source.zip"
+          test -f "$TEMPLATE"
           rm -rf godot-one-touch/android
-          godot --headless --path godot-one-touch \
-            --install-android-build-template \
-            --export-pack "Android Quest" /tmp/one-touch-template-bootstrap.pck
+          mkdir -p godot-one-touch/android/build
+          printf '%s\\n' '4.6.2.stable' > godot-one-touch/android/.build_version
+          : > godot-one-touch/android/build/.gdignore
+          unzip -q "$TEMPLATE" -d godot-one-touch/android/build
+          test -f godot-one-touch/android/.build_version
           test -f godot-one-touch/android/build/build.gradle
           echo "Extracted Android template files:"
           find godot-one-touch/android/build -maxdepth 7 -type f | sort | head -200
