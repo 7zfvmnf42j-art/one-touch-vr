@@ -8,7 +8,7 @@ on:
       - ".github/workflows/build-godot-quest.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -79,7 +79,15 @@ jobs:
           test -s godot-one-touch/build/OneTouch-Quest3S.apk
           file godot-one-touch/build/OneTouch-Quest3S.apk
 
-      - name: Upload Quest APK
+      - name: Publish public APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: quest-build-${{ github.run_number }}
+          name: One Touch VR Quest build ${{ github.run_number }}
+          make_latest: true
+          files: godot-one-touch/build/OneTouch-Quest3S.apk
+
+      - name: Upload Quest APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: One-Touch-Quest3S-APK
