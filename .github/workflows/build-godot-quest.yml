@@ -122,24 +122,43 @@ jobs:
               meta.set(attr("value"), "quest2|questpro|quest3|quest3s")
               app.insert(0, meta)
 
-          found_launcher = False
-          for activity in app:
-              if local_name(activity.tag) not in ("activity", "activity-alias"):
-                  continue
+          activities = [node for node in app.iter() if local_name(node.tag) in ("activity", "activity-alias")]
+          if not activities:
+              raise SystemExit("Android manifest has no activity or activity-alias under application")
+
+          main_filters = []
+          launcher_filter = None
+          for activity in activities:
               for intent_filter in activity:
                   if local_name(intent_filter.tag) != "intent-filter":
                       continue
                   actions = {node.get(attr("name")) for node in intent_filter if local_name(node.tag) == "action"}
                   categories = {node.get(attr("name")) for node in intent_filter if local_name(node.tag) == "category"}
-                  if "android.intent.action.MAIN" in actions and "android.intent.category.LAUNCHER" in categories:
-                      found_launcher = True
-                      if "com.oculus.intent.category.VR" not in categories:
-                          category = ET.Element("category")
-                          category.set(attr("name"), "com.oculus.intent.category.VR")
-                          intent_filter.append(category)
+                  if "android.intent.action.MAIN" in actions:
+                      main_filters.append(intent_filter)
+                      if "android.intent.category.LAUNCHER" in categories:
+                          launcher_filter = intent_filter
 
-          if not found_launcher:
-              raise SystemExit("Could not find MAIN/LAUNCHER activity-alias; app children: " + ", ".join(local_name(node.tag) for node in app))
+          # Godot template variants can expose MAIN without the standard launcher
+          # category. Reuse that MAIN filter where possible; otherwise create a
+          # standard launcher filter on the app's first activity.
+          if launcher_filter is None:
+              if main_filters:
+                  launcher_filter = main_filters[0]
+              else:
+                  launcher_filter = ET.SubElement(activities[0], "intent-filter")
+                  action = ET.SubElement(launcher_filter, "action")
+                  action.set(attr("name"), "android.intent.action.MAIN")
+
+              categories = {node.get(attr("name")) for node in launcher_filter if local_name(node.tag) == "category"}
+              if "android.intent.category.LAUNCHER" not in categories:
+                  category = ET.SubElement(launcher_filter, "category")
+                  category.set(attr("name"), "android.intent.category.LAUNCHER")
+
+          categories = {node.get(attr("name")) for node in launcher_filter if local_name(node.tag) == "category"}
+          if "com.oculus.intent.category.VR" not in categories:
+              category = ET.SubElement(launcher_filter, "category")
+              category.set(attr("name"), "com.oculus.intent.category.VR")
 
           ET.indent(tree, space="    ")
           tree.write(manifest, encoding="utf-8", xml_declaration=True)
