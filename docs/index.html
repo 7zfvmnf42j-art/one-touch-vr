@@ -70,7 +70,7 @@ const gc=grassCanvas.getContext('2d');
 // Base green
 gc.fillStyle='#2d7a32';gc.fillRect(0,0,1024,1024);
 // Add variation with lighter/darker green patches
-for(let i=0;i<3000;i++){
+for(let i=0;i<500;i++){
   const x=Math.random()*1024,y=Math.random()*1024;
   const shade=Math.random();
   if(shade<.33){gc.fillStyle='rgba(42,120,40,.15)'}
@@ -79,7 +79,7 @@ for(let i=0;i<3000;i++){
   gc.fillRect(x,y,8+Math.random()*16,8+Math.random()*16);
 }
 // Grass blades
-for(let i=0;i<80000;i++){
+for(let i=0;i<6000;i++){
   const x=Math.random()*1024,y=Math.random()*1024;
   const g=Math.floor(100+Math.random()*80);
   const r=Math.floor(30+Math.random()*40);
@@ -235,7 +235,7 @@ const ballCanvas=document.createElement('canvas');ballCanvas.width=1024;ballCanv
 const bc=ballCanvas.getContext('2d');
 bc.fillStyle='#f4f1e7';bc.fillRect(0,0,1024,512);
 // Fine leather grain
-for(let i=0;i<18000;i++){
+for(let i=0;i<3500;i++){
   const x=Math.random()*1024,y=Math.random()*512;
   bc.fillStyle=Math.random()>.5?'rgba(50,45,35,.045)':'rgba(255,255,255,.11)';
   bc.beginPath();bc.arc(x,y,.35+Math.random()*.8,0,Math.PI*2);bc.fill();
