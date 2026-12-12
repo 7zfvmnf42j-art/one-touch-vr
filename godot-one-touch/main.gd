@@ -4,7 +4,7 @@ const FIELD_LENGTH := 30.0
 const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.22, 5.0)
 const MOVE_SPEED := 2.8
-const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "TEAM AI CREATOR"]
+const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "START TRAINING"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -293,7 +293,7 @@ func _handle_vr_controls(delta: float) -> void:
 	if not xr_active or left_controller == null or right_controller == null:
 		_update_avatar_attachment()
 		return
-	var menu_pressed := left_controller.is_button_pressed(&"menu_button") or right_controller.is_button_pressed(&"menu_button")
+	var menu_pressed := left_controller.is_button_pressed(&"primary") or right_controller.is_button_pressed(&"secondary")
 	if menu_pressed and not menu_was_pressed:
 		menu_open = not menu_open
 		vr_menu.visible = menu_open
@@ -315,9 +315,9 @@ func _handle_vr_controls(delta: float) -> void:
 				creator_status = "AI service connection required"
 				_update_menu_text()
 			elif selected_item == SHOP_ITEMS.size() - 1:
-				creator_open = true
-				creator_selected = 0
-				_update_menu_text()
+				menu_open = false
+				vr_menu.visible = false
+				score_label.text = "ONE TOUCH  |  TRAINING\\nGOALS: %d\\nMove with left stick. Kick the ball with your feet.\\nPress A or B to open the menu." % score
 			else:
 				_apply_selected_item()
 		trigger_was_pressed = trigger_pressed
@@ -482,8 +482,8 @@ func _kick_from_foot(foot: MeshInstance3D, previous: Vector3) -> void:
 	var current := foot.global_position
 	var velocity := (current - previous) / maxf(get_physics_process_delta_time(), 0.001)
 	var offset := ball.global_position - current
-	if offset.length() < 0.42 and velocity.length() > 1.1:
-		var impulse := velocity.normalized() * clampf(velocity.length() * 0.32, 1.0, 6.5)
+	if offset.length() < 0.48 and velocity.length() > 0.55:
+		var impulse := velocity.normalized() * clampf(velocity.length() * 0.48, 1.2, 8.0)
 		impulse.y = maxf(impulse.y, 0.35)
 		ball.apply_central_impulse(impulse)
 
