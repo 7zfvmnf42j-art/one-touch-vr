@@ -32,6 +32,8 @@ var trigger_was_pressed := false
 var last_move := Vector2.ZERO
 var gait_phase := 0.0
 var gait_amount := 0.0
+var previous_player_world_position := Vector3.ZERO
+var has_previous_player_position := false
 var menu_nav_cooldown := 0.0
 var shop_preview_torso: MeshInstance3D
 var equipped_item := 0
@@ -267,7 +269,6 @@ func _handle_vr_controls(delta: float) -> void:
 	var trigger_pressed := right_controller.is_button_pressed(&"trigger")
 	var stick := left_controller.get_vector2(&"primary")
 	if menu_open:
-		_animate_player_legs(Vector2.ZERO, delta)
 		menu_nav_cooldown = maxf(0.0, menu_nav_cooldown - delta)
 		if menu_nav_cooldown <= 0.0 and absf(stick.y) > 0.65:
 			selected_item = posmod(selected_item + (-1 if stick.y > 0.0 else 1), SHOP_ITEMS.size())
@@ -278,7 +279,6 @@ func _handle_vr_controls(delta: float) -> void:
 		trigger_was_pressed = trigger_pressed
 		return
 	trigger_was_pressed = trigger_pressed
-	_animate_player_legs(stick, delta)
 	var input_dir := Vector3(stick.x, 0.0, -stick.y)
 	if input_dir.length() > 1.0:
 		input_dir = input_dir.normalized()
@@ -402,6 +402,25 @@ func _physics_process(_delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_handle_vr_controls(delta)
+	_update_legs_from_player_motion(delta)
+
+func _update_legs_from_player_motion(delta: float) -> void:
+	if xr_camera == null:
+		return
+	var player_position := xr_camera.global_position
+	if not has_previous_player_position:
+		previous_player_world_position = player_position
+		has_previous_player_position = true
+		_animate_player_legs(Vector2.ZERO, delta)
+		return
+	var movement := player_position - previous_player_world_position
+	previous_player_world_position = player_position
+	movement.y = 0.0
+	var speed := movement.length() / maxf(delta, 0.001)
+	# Ignore tiny headset sway, but animate from either stick locomotion or
+	# real room-scale movement because both change the tracked camera position.
+	var movement_amount := clampf((speed - 0.12) / maxf(MOVE_SPEED, 0.1), 0.0, 1.0)
+	_animate_player_legs(Vector2(0.0, movement_amount), delta)
 
 func _kick_from_foot(foot: MeshInstance3D, previous: Vector3) -> void:
 	if foot == null or previous == Vector3.ZERO:
