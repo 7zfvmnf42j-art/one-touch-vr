@@ -102,7 +102,7 @@ func _build_stands() -> void:
 	var seat_colors := [Color(0.72, 0.08, 0.10), Color(0.86, 0.13, 0.12), Color(0.72, 0.08, 0.10), Color(0.86, 0.13, 0.12)]
 	for side in [-1.0, 1.0]:
 		for row in range(4):
-			var x := side * (11.35 + float(row) * 0.82)
+			var x: float = float(side) * (11.35 + float(row) * 0.82)
 			var y := 0.28 + float(row) * 0.38
 			var deck_size := Vector3(2.35, 0.24, FIELD_LENGTH + 8.0)
 			var deck := _box_body("SideStandTier", deck_size, Vector3(x, y, 0.0), stand_color)
@@ -114,7 +114,7 @@ func _build_stands() -> void:
 		add_child(roof)
 	for end in [-1.0, 1.0]:
 		for row in range(4):
-			var z := end * (17.0 + float(row) * 0.78)
+			var z: float = float(end) * (17.0 + float(row) * 0.78)
 			var deck_size := Vector3(FIELD_WIDTH + 7.0, 0.24, 2.25)
 			var deck := _box_body("EndStandTier", deck_size, Vector3(0.0, 0.25 + float(row) * 0.34, z), stand_color)
 			_add_box_visual(deck, deck_size, stand_color)
