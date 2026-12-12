@@ -380,8 +380,12 @@ for(const side of [-1,1]){
 // --- Movement & Physics ---
 let last=performance.now();
 function update(dt){
-  // Keep the leg rig centred beneath the tracked headset before solving either leg.
-  localLegs.position.set(camera.position.x,0,camera.position.z+.12);
+  // Keep the legs beneath the actual tracked headset, not the origin camera.
+  const activeCamera=renderer.xr.isPresenting?renderer.xr.getCamera(camera):camera;
+  const headWorld=new THREE.Vector3();
+  activeCamera.getWorldPosition(headWorld);
+  const headLocal=rig.worldToLocal(headWorld.clone());
+  localLegs.position.set(headLocal.x,0,headLocal.z+.12);
   if(renderer.xr.isPresenting){
     const session=renderer.xr.getSession();
     if(session)for(const src of session.inputSources){
@@ -400,17 +404,24 @@ function update(dt){
     }
     // Wait for a real tracked Quest controller pose before calibrating each foot.
     for(let i=0;i<2;i++){
-      const ctl=controllers[i],parts=legParts[i];
-      if(!ctl || !controllerTracked[i] || !ctl.userData.inputSource)continue;
-      const controllerWorld=new THREE.Vector3();ctl.getWorldPosition(controllerWorld);
-      const controllerLocal=rig.worldToLocal(controllerWorld.clone()).sub(localLegs.position);
-      if(!neutralControllerLocal[i]){neutralControllerLocal[i]=controllerLocal.clone();footWasTracked[i]=false;}
-      const side=i===0?-1:1;
-      const footLocal=new THREE.Vector3(side*.14,.10,-.12)
-        .add(controllerLocal.clone().sub(neutralControllerLocal[i]).multiplyScalar(1.25));
+      const ctl=controllers[i],parts=legParts[i],side=i===0?-1:1;
+      // Keep a visible resting pose even before the controller reports tracking.
+      let footLocal=new THREE.Vector3(side*.14,.10,-.12);
+      const hasTrackedController=!!(ctl&&controllerTracked[i]&&ctl.userData.inputSource);
+      if(hasTrackedController){
+        const controllerWorld=new THREE.Vector3();
+        ctl.getWorldPosition(controllerWorld);
+        const controllerLocal=rig.worldToLocal(controllerWorld.clone()).sub(localLegs.position);
+        if(!neutralControllerLocal[i]){neutralControllerLocal[i]=controllerLocal.clone();footWasTracked[i]=false;}
+        footLocal.add(controllerLocal.clone().sub(neutralControllerLocal[i]).multiplyScalar(1.25));
+        const q=new THREE.Quaternion();ctl.getWorldQuaternion(q);
+        footGroups[i].quaternion.copy(rig.quaternion).invert().multiply(q);
+      }else{
+        neutralControllerLocal[i]=null;
+        footWasTracked[i]=false;
+        footGroups[i].quaternion.identity();
+      }
       footGroups[i].position.copy(footLocal);
-      const q=new THREE.Quaternion();ctl.getWorldQuaternion(q);
-      footGroups[i].quaternion.copy(rig.quaternion).invert().multiply(q);
       const toFoot=footLocal.clone().sub(parts.hip);
       const thighLength=.43,shinLength=.43,distance=toFoot.length();
       const reach=Math.min(distance,thighLength+shinLength-.012);
