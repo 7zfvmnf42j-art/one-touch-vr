@@ -28,6 +28,9 @@ var selected_item := 0
 var menu_was_pressed := false
 var trigger_was_pressed := false
 var last_move := Vector2.ZERO
+var menu_nav_cooldown := 0.0
+var shop_preview_torso: MeshInstance3D
+var equipped_item := 0
 
 func _ready() -> void:
 	_setup_xr()
@@ -164,7 +167,7 @@ func _build_vr_menu() -> void:
 	vr_menu.position = Vector3(0, -0.08, -1.55)
 	var panel := MeshInstance3D.new()
 	var panel_mesh := BoxMesh.new()
-	panel_mesh.size = Vector3(1.25, 0.95, 0.035)
+	panel_mesh.size = Vector3(1.75, 1.18, 0.035)
 	panel.mesh = panel_mesh
 	var panel_mat := StandardMaterial3D.new()
 	panel_mat.albedo_color = Color(0.025, 0.045, 0.08, 0.96)
@@ -173,12 +176,13 @@ func _build_vr_menu() -> void:
 	panel.material_override = panel_mat
 	vr_menu.add_child(panel)
 	menu_label = Label3D.new()
-	menu_label.position = Vector3(-0.56, 0.36, -0.025)
-	menu_label.font_size = 30
-	menu_label.pixel_size = 0.0018
+	menu_label.position = Vector3(-0.80, 0.48, -0.025)
+	menu_label.font_size = 27
+	menu_label.pixel_size = 0.0015
 	menu_label.modulate = Color(0.95, 0.97, 1.0)
 	menu_label.text = "ONE TOUCH VR\nPLAYER  |  SHOP\n\nPLAYER PREVIEW\nBlue home kit\n\nSHOP ITEMS"
 	vr_menu.add_child(menu_label)
+	_build_shop_preview()
 	_update_menu_text()
 	vr_menu.visible = false
 
@@ -189,24 +193,71 @@ func _update_menu_text() -> void:
 	for i in range(SHOP_ITEMS.size()):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH VR  •  PLAYER / SHOP\n\nPLAYER MODEL PREVIEW\nSelected: %s\n\nSHOP CATALOGUE\n%s\nOPTIONS: close  |  TRIGGER: next item" % [SHOP_ITEMS[selected_item], catalogue]
+	menu_label.text = "ONE TOUCH VR  |  PLAYER + SHOP\nSelected: %s%s\n\nALL ITEMS\n%s\nUP/DOWN: browse\nTRIGGER: equip  |  MENU: close" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+
+func _build_shop_preview() -> void:
+	var preview := Node3D.new()
+	preview.name = "ShopPlayerPreview"
+	preview.position = Vector3(0.48, -0.28, -0.10)
+	vr_menu.add_child(preview)
+	shop_preview_torso = _capsule_visual(Vector3(0, 0.05, 0), Vector3(0.38, 0.68, 0.38), Color(0.08, 0.22, 0.78))
+	preview.add_child(shop_preview_torso)
+	preview.add_child(_sphere_visual(Vector3(0, 0.48, 0), 0.14, Color(0.72, 0.52, 0.38)))
+	preview.add_child(_capsule_visual(Vector3(-0.12, -0.48, 0), Vector3(0.14, 0.62, 0.14), Color(0.12, 0.12, 0.16)))
+	preview.add_child(_capsule_visual(Vector3(0.12, -0.48, 0), Vector3(0.14, 0.62, 0.14), Color(0.12, 0.12, 0.16)))
+	preview.add_child(_box_visual_node(Vector3(0.18, 0.09, 0.32), Vector3(-0.12, -0.82, -0.04), Color(0.04, 0.04, 0.05)))
+	preview.add_child(_box_visual_node(Vector3(0.18, 0.09, 0.32), Vector3(0.12, -0.82, -0.04), Color(0.04, 0.04, 0.05)))
+
+func _box_visual_node(size: Vector3, at: Vector3, tint: Color) -> MeshInstance3D:
+	var visual := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	visual.mesh = mesh
+	visual.position = at
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	visual.material_override = mat
+	return visual
+
+func _apply_selected_item() -> void:
+	equipped_item = selected_item
+	var kit_colors := [Color(0.08, 0.22, 0.78), Color(0.05, 0.22, 0.9), Color(0.8, 0.06, 0.08), Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.88), Color(0.08, 0.3, 0.82), Color(0.08, 0.22, 0.78)]
+	if avatar_torso:
+		var body_mat := avatar_torso.material_override as StandardMaterial3D
+		body_mat.albedo_color = kit_colors[equipped_item]
+	if shop_preview_torso:
+		var preview_mat := shop_preview_torso.material_override as StandardMaterial3D
+		preview_mat.albedo_color = kit_colors[equipped_item]
+	if equipped_item >= 3 and equipped_item <= 5:
+		for controller in [left_controller, right_controller]:
+			if controller and controller.get_child_count() > 0:
+				var boot := controller.get_child(0) as MeshInstance3D
+				if boot:
+					var boot_mat := boot.material_override as StandardMaterial3D
+					boot_mat.albedo_color = kit_colors[equipped_item]
+	_update_menu_text()
 
 func _handle_vr_controls(delta: float) -> void:
 	if not xr_active or left_controller == null or right_controller == null:
 		return
-	var menu_pressed := right_controller.is_button_pressed(&"menu")
+	var menu_pressed := left_controller.is_button_pressed(&"menu_button") or right_controller.is_button_pressed(&"menu_button")
 	if menu_pressed and not menu_was_pressed:
 		menu_open = not menu_open
 		vr_menu.visible = menu_open
 	menu_was_pressed = menu_pressed
 	var trigger_pressed := right_controller.is_button_pressed(&"trigger")
-	if menu_open and trigger_pressed and not trigger_was_pressed:
-		selected_item = (selected_item + 1) % SHOP_ITEMS.size()
-		_update_menu_text()
-	trigger_was_pressed = trigger_pressed
-	if menu_open:
-		return
 	var stick := left_controller.get_vector2(&"primary")
+	if menu_open:
+		menu_nav_cooldown = maxf(0.0, menu_nav_cooldown - delta)
+		if menu_nav_cooldown <= 0.0 and absf(stick.y) > 0.65:
+			selected_item = posmod(selected_item + (-1 if stick.y > 0.0 else 1), SHOP_ITEMS.size())
+			menu_nav_cooldown = 0.22
+			_update_menu_text()
+		if trigger_pressed and not trigger_was_pressed:
+			_apply_selected_item()
+		trigger_was_pressed = trigger_pressed
+		return
+	trigger_was_pressed = trigger_pressed
 	var input_dir := Vector3(stick.x, 0.0, -stick.y)
 	if input_dir.length() > 1.0:
 		input_dir = input_dir.normalized()
