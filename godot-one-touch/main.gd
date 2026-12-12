@@ -49,6 +49,14 @@ func _ready() -> void:
 	_build_ball()
 	_build_scoreboard()
 	_build_vr_menu()
+	# Force the avatar, starting kit and menu into their initial spawned state.
+	if avatar_root:
+		avatar_root.visible = true
+	_update_avatar_attachment()
+	_apply_selected_item()
+	menu_open = true
+	if vr_menu:
+		vr_menu.visible = true
 
 func _setup_xr() -> void:
 	var xr := XRServer.find_interface("OpenXR")
