@@ -2,7 +2,7 @@
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07130f;color:#f4f8f5;font-family:system-ui,-apple-system,sans-serif}canvas{display:block}#hud{position:fixed;z-index:5;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none}.brand{font-weight:900;letter-spacing:3px;text-shadow:0 2px 12px #000}.brand span,h1 span{color:#65e69b}#score{background:#071b16dc;border:1px solid #4b8b68;border-radius:12px;padding:9px 14px;font-weight:900}#help{position:fixed;z-index:5;bottom:15px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 30px));text-align:center;color:#e7f5eb;background:#071b16df;border:1px solid #3b7654;border-radius:14px;padding:10px 14px;font-size:13px;line-height:1.4;pointer-events:none}#start{position:fixed;z-index:10;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#16472d,#07130f 72%);padding:22px}.panel{width:min(480px,100%);padding:30px 26px;background:#0b2119;border:1px solid #477b59;border-radius:22px;box-shadow:0 25px 90px #0009;text-align:center}h1{margin:0;font-size:42px;letter-spacing:5px}.panel p{color:#c2d8c8;line-height:1.55;font-size:15px}button{border:0;border-radius:13px;background:#65e69b;color:#071b12;padding:15px 22px;font-weight:900;font-size:15px;letter-spacing:1px;cursor:pointer}.note{font-size:12px;color:#8da998;margin-top:15px}#status{color:#a8d7b6;font-size:12px;margin-top:12px}#vr-button{position:fixed;z-index:8;bottom:75px;left:50%;transform:translateX(-50%)}
 button.secondary{background:#18392a;color:#eaf8ef;border:1px solid #5a9a70;margin-top:10px}#creator{display:none;position:fixed;z-index:20;inset:0;background:#03110deF;align-items:center;justify-content:center;padding:18px;overflow:auto}#creator .panel{max-height:88vh;overflow:auto;text-align:left;width:min(520px,100%);padding:24px}#creator h2{margin:0 0 6px;font-size:25px;letter-spacing:1px}#creator .intro{font-size:13px;color:#b8d5c1;margin:0 0 16px} .tier{display:flex;align-items:center;gap:12px;padding:11px;margin:9px 0;background:#102d20;border:1px solid #315b40;border-radius:12px}.tier .medal{font-size:25px;width:36px;text-align:center}.tier strong{display:block;font-size:14px}.tier small{color:#a9c8b3}.tier .views{margin-left:auto;color:#b8e7c5;font-weight:800;font-size:12px;white-space:nowrap}#creator .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}#creator .actions button{flex:1}</style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script></head><body>
-<div id="hud"><div class="brand">ONE <span>TOUCH</span></div><div id="score">GOALS&nbsp; 0</div></div><div id="help">Left stick: move (push forward to go ahead) · Right stick: turn · Trigger near ball: kick.</div>
+<div id="hud"><div class="brand">ONE <span>TOUCH</span></div><div id="score">GOALS&nbsp; 0</div></div><div id="help">Left stick: move · Right stick: turn · Hold either grip and move that controller to move its foot · Trigger near ball: kick.</div>
 <div id="start"><div class="panel"><h1>ONE <span>TOUCH</span></h1><p>A 3D football training ground built for Meta Quest. Enter immersive VR, move around the pitch and strike the ball at goal.</p><button id="enter">ENTER TRAINING</button><div id="status">Checking VR support…</div><div class="note">WebXR VR prototype · Best played in Meta Quest Browser</div><button id="creator-open" class="secondary">CREATOR BADGES</button></div></div><div id="creator"><div class="panel"><h2>ONE TOUCH <span style="color:#65e69b">CREATOR PROGRAMME</span></h2><p class="intro">Earn badges as your football clips and community reach grow. Milestones are challenging, but achievable.</p><div class="tier"><div class="medal">🟤</div><div><strong>Rookie Creator</strong><small>First steps into creating</small></div><div class="views">1,000 views</div></div><div class="tier"><div class="medal">⚪</div><div><strong>Rising Creator</strong><small>Building a real audience</small></div><div class="views">5,000 views</div></div><div class="tier"><div class="medal">🟡</div><div><strong>Featured Creator</strong><small>Consistent, strong clips</small></div><div class="views">20,000 views</div></div><div class="tier"><div class="medal">🔵</div><div><strong>Elite Creator</strong><small>Recognised across the scene</small></div><div class="views">75,000 views</div></div><div class="tier"><div class="medal">🟣</div><div><strong>Icon Creator</strong><small>A major community presence</small></div><div class="views">200,000 views</div></div><div class="tier"><div class="medal">🏆</div><div><strong>Legend Creator</strong><small>Top-level creator achievement</small></div><div class="views">750,000 views</div></div><p class="intro">Views are lifetime eligible views. This demo shows the badge system only; views are not yet connected to TikTok or verified automatically.</p><div class="actions"><button id="creator-close" class="secondary">BACK</button></div></div></div>
 <script type="module">
 import * as THREE from 'three';
@@ -210,19 +210,36 @@ for(const x of [-35,35]){
     dirLight.position.set(x,18,z);scene.add(dirLight);
   }
 }
-// --- Stylised Ball ---
+// --- Realistic textured match football ---
 const ball=new THREE.Group();
-const ballSphere=new THREE.Mesh(new THREE.SphereGeometry(.22,32,24),
-  new THREE.MeshStandardMaterial({color:0xf5f4e9,roughness:.4,metalness:.1}));
-ballSphere.castShadow=true;ball.add(ballSphere);
-// Pentagon patches
-for(let i=0;i<8;i++){
-  const patch=new THREE.Mesh(new THREE.CircleGeometry(.07,5),M(0x101820,.8));
-  const phi=Math.acos(1-2*(i+1)/8);const theta=i*Math.PI*(1+Math.sqrt(5));
-  patch.position.set(Math.sin(phi)*Math.cos(theta)*.17,Math.sin(phi)*Math.sin(theta)*.17,Math.cos(phi)*.17);
-  patch.lookAt(patch.position.clone().multiplyScalar(2));ball.add(patch);
+const ballCanvas=document.createElement('canvas');ballCanvas.width=1024;ballCanvas.height=512;
+const bc=ballCanvas.getContext('2d');
+bc.fillStyle='#f4f1e7';bc.fillRect(0,0,1024,512);
+// Fine leather grain
+for(let i=0;i<18000;i++){
+  const x=Math.random()*1024,y=Math.random()*512;
+  bc.fillStyle=Math.random()>.5?'rgba(50,45,35,.045)':'rgba(255,255,255,.11)';
+  bc.beginPath();bc.arc(x,y,.35+Math.random()*.8,0,Math.PI*2);bc.fill();
 }
-scene.add(ball);ball.position.set(0,.23,3);
+// Classic contrasting panels with dark seams, mapped across the sphere
+const hexR=34, hexH=Math.sqrt(3)*hexR;
+for(let row=-1;row<10;row++){
+  for(let col=-1;col<20;col++){
+    const x=col*1.5*hexR+(row%2)*.75*hexR,y=row*hexH*.5;
+    bc.beginPath();
+    for(let k=0;k<6;k++){const a=Math.PI/3*k;const px=x+hexR*Math.cos(a),py=y+hexR*Math.sin(a);if(k===0)bc.moveTo(px,py);else bc.lineTo(px,py)}
+    bc.closePath();bc.strokeStyle='rgba(25,29,31,.72)';bc.lineWidth=3;bc.stroke();
+    if((row*7+col*11)%13===0){
+      bc.fillStyle='#172027';bc.fill();
+      bc.strokeStyle='#080d10';bc.lineWidth=2;bc.stroke();
+    }
+  }
+}
+const ballTex=new THREE.CanvasTexture(ballCanvas);ballTex.colorSpace=THREE.SRGBColorSpace;
+const ballSphere=new THREE.Mesh(new THREE.SphereGeometry(.22,48,32),
+  new THREE.MeshStandardMaterial({map:ballTex,color:0xffffff,roughness:.58,metalness:0}));
+ballSphere.castShadow=true;ballSphere.receiveShadow=true;ball.add(ballSphere);
+scene.add(ball);ball.position.set(0,.22,3);
 let velocity=new THREE.Vector3(),goals=0;
 // --- Player Models ---
 function avatar(x,z,shirt,skintone,shorts,sock){
@@ -310,22 +327,26 @@ controllers.forEach((c,i)=>{
 });
 // --- Player Body (VR legs visible) ---
 const rig=new THREE.Group();scene.add(rig);rig.add(camera);rig.position.set(0,0,8);
-const localLegs=new THREE.Group();scene.add(localLegs);
-// Shorts
+const localLegs=new THREE.Group();rig.add(localLegs);
+const footGroups=[];
 const shortsMesh=new THREE.Mesh(new THREE.BoxGeometry(.44,.24,.28),M(0x17212a));
 shortsMesh.position.y=.84;localLegs.add(shortsMesh);
-// Legs - thicker, more visible
 for(const side of [-1,1]){
   const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.42,6,12),M(0x17212a));
   thigh.position.set(side*.14,.55,.03);thigh.castShadow=true;localLegs.add(thigh);
-  const calf=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.36,6,12),M(0xf0eee4));
-  calf.position.set(side*.14,.22,.03);calf.castShadow=true;localLegs.add(calf);
-  // Stripe on sock
-  const stripe=new THREE.Mesh(new THREE.CylinderGeometry(.095,.095,.05,12),
-    new THREE.MeshStandardMaterial({color:0x111111}));
-  stripe.position.set(side*.14,.35,.03);localLegs.add(stripe);
+  const footGroup=new THREE.Group();
+  footGroup.position.set(side*.14,.19,.03);
+  const calf=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.34,6,12),M(0xf0eee4));
+  calf.position.y=.16;calf.castShadow=true;footGroup.add(calf);
+  const stripe=new THREE.Mesh(new THREE.CylinderGeometry(.095,.095,.05,12),M(0x111111));
+  stripe.position.y=.25;footGroup.add(stripe);
   const boot=new THREE.Mesh(new THREE.BoxGeometry(.16,.09,.31),M(0x111820));
-  boot.position.set(side*.14,.07,-.075);boot.castShadow=true;localLegs.add(boot);
+  boot.position.set(0,-.015,-.075);boot.castShadow=true;footGroup.add(boot);
+  for(const sx of [-.045,0,.045]){
+    const stud=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.025,6),M(0x080b0e));
+    stud.position.set(sx,-.065,-.13);footGroup.add(stud);
+  }
+  localLegs.add(footGroup);footGroups.push(footGroup);
 }
 // --- Movement & Physics ---
 let last=performance.now();
@@ -346,16 +367,30 @@ function update(dt){
         rig.position.addScaledVector(right,dead(x)*dt*3.4);
       }
       if(src.handedness==='right'&&Math.abs(x)>.35)rig.rotation.y-=x*dt*1.8;
+      // Hold the controller grip to move that side's VR foot independently.
+      const footIndex=src.handedness==='left'?0:1;
+      if(src.gamepad.buttons[1]?.pressed){
+        const ctl=controllers[footIndex],wp=new THREE.Vector3();ctl.getWorldPosition(wp);
+        rig.worldToLocal(wp);
+        footGroups[footIndex].position.set(
+          THREE.MathUtils.clamp(wp.x,-.62,.62),
+          THREE.MathUtils.clamp(wp.y,.08,.72),
+          THREE.MathUtils.clamp(wp.z,-.72,.62)
+        );
+      }else{
+        const side=footIndex===0?-1:1;
+        footGroups[footIndex].position.lerp(new THREE.Vector3(side*.14,.19,.03),Math.min(1,dt*9));
+      }
     }
   }
-  const headPos=new THREE.Vector3();camera.getWorldPosition(headPos);
-  localLegs.position.set(headPos.x,0,headPos.z+.12);localLegs.rotation.y=rig.rotation.y;
+  // Feet stay attached beneath the player's tracked headset/body as the rig moves.
+  localLegs.position.set(camera.position.x,0,camera.position.z+.12);
   // Ball physics
   velocity.y-=9.8*dt;ball.position.addScaledVector(velocity,dt);
   if(ball.position.y<.22){ball.position.y=.22;
     if(velocity.y<-.7)velocity.y*=-.48;else velocity.y=0;
     velocity.x*=.985;velocity.z*=.985}
-  velocity.x*=Math.pow(.994,dt*60);velocity.z*=Math.pow(.994,dt*60);
+  velocity.x*=Math.pow(.998,dt*60);velocity.z*=Math.pow(.998,dt*60);
   ball.rotation.x+=velocity.z*dt*2.2;ball.rotation.z-=velocity.x*dt*2.2;
   if(Math.abs(ball.position.x)>33){ball.position.x=Math.sign(ball.position.x)*33;velocity.x*=-.65}
   // Goal detection
