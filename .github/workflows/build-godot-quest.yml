@@ -129,7 +129,7 @@ jobs:
               feature.set(attr("name"), feature_name)
               feature.set(attr("version"), "1")
               feature.set(attr("required"), "true")
-              root.insert(list(root).index(app), feature)
+              root.insert(0, feature)  # keep uses-feature before application
 
           if not any(local_name(node.tag) == "meta-data" and node.get(attr("name")) == "com.oculus.supportedDevices" for node in app):
               meta = ET.Element("meta-data")
