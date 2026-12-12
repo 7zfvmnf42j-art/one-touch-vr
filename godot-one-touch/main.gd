@@ -89,18 +89,32 @@ func _build_stadium() -> void:
 	add_child(sun)
 
 func _build_stands() -> void:
-	# Low, solid spectator stands frame the pitch without blocking the field.
-	var stand_color := Color(0.10, 0.13, 0.19)
-	var seat_color := Color(0.78, 0.12, 0.10)
+	# Four stepped stands form a complete bowl around the pitch.
+	var stand_color := Color(0.055, 0.075, 0.12)
+	var seat_colors := [Color(0.72, 0.08, 0.10), Color(0.86, 0.13, 0.12), Color(0.72, 0.08, 0.10), Color(0.86, 0.13, 0.12)]
 	for side in [-1.0, 1.0]:
-		var stand := _box_body("SideStand", Vector3(2.8, 1.6, FIELD_LENGTH + 5.0), Vector3(side * 12.3, 0.72, 0.0), stand_color)
-		_add_box_visual(stand, Vector3(2.2, 1.6, FIELD_LENGTH + 5.0), stand_color)
-		for row in range(3):
-			var seats := _box_body("StandSeats", Vector3(2.0, 0.16, FIELD_LENGTH + 4.0), Vector3(side * (11.25 + row * 0.34), 1.48 + row * 0.20, 0.0), seat_color)
-			_add_box_visual(seats, Vector3(2.0, 0.16, FIELD_LENGTH + 4.0), seat_color)
+		for row in range(4):
+			var x := side * (11.35 + float(row) * 0.82)
+			var y := 0.28 + float(row) * 0.38
+			var deck_size := Vector3(2.35, 0.24, FIELD_LENGTH + 8.0)
+			var deck := _box_body("SideStandTier", deck_size, Vector3(x, y, 0.0), stand_color)
+			_add_box_visual(deck, deck_size, stand_color)
+			var seat_size := Vector3(2.15, 0.12, FIELD_LENGTH + 7.6)
+			var seats := _box_body("SideSeats", seat_size, Vector3(x, y + 0.18, 0.0), seat_colors[row])
+			_add_box_visual(seats, seat_size, seat_colors[row])
+		var roof := _box_visual_node(Vector3(5.2, 0.22, FIELD_LENGTH + 9.0), Vector3(side * 13.2, 4.25, 0.0), Color(0.035, 0.045, 0.07))
+		add_child(roof)
 	for end in [-1.0, 1.0]:
-		var end_stand := _box_body("EndStand", Vector3(FIELD_WIDTH + 5.0, 1.3, 1.8), Vector3(0.0, 0.60, end * 17.5), stand_color)
-		_add_box_visual(end_stand, Vector3(FIELD_WIDTH + 5.0, 1.3, 1.8), stand_color)
+		for row in range(4):
+			var z := end * (17.0 + float(row) * 0.78)
+			var deck_size := Vector3(FIELD_WIDTH + 7.0, 0.24, 2.25)
+			var deck := _box_body("EndStandTier", deck_size, Vector3(0.0, 0.25 + float(row) * 0.34, z), stand_color)
+			_add_box_visual(deck, deck_size, stand_color)
+			var seat_size := Vector3(FIELD_WIDTH + 6.6, 0.12, 2.05)
+			var seats := _box_body("EndSeats", seat_size, Vector3(0.0, 0.43 + float(row) * 0.34, z), seat_colors[row])
+			_add_box_visual(seats, seat_size, seat_colors[row])
+		var roof := _box_visual_node(Vector3(FIELD_WIDTH + 8.0, 0.22, 5.0), Vector3(0.0, 4.0, end * 18.5), Color(0.035, 0.045, 0.07))
+		add_child(roof)
 
 func _build_goal(center: Vector3) -> void:
 	var depth := 0.12
@@ -186,10 +200,10 @@ func _build_vr_menu() -> void:
 	vr_menu = Node3D.new()
 	vr_menu.name = "InGameVRMenu"
 	xr_camera.add_child(vr_menu)
-	vr_menu.position = Vector3(0, -0.08, -1.55)
+	vr_menu.position = Vector3(0, -0.04, -1.75)
 	var panel := MeshInstance3D.new()
 	var panel_mesh := BoxMesh.new()
-	panel_mesh.size = Vector3(1.75, 1.18, 0.035)
+	panel_mesh.size = Vector3(2.15, 1.55, 0.04)
 	panel.mesh = panel_mesh
 	var panel_mat := StandardMaterial3D.new()
 	panel_mat.albedo_color = Color(0.025, 0.045, 0.08, 0.96)
@@ -198,9 +212,9 @@ func _build_vr_menu() -> void:
 	panel.material_override = panel_mat
 	vr_menu.add_child(panel)
 	menu_label = Label3D.new()
-	menu_label.position = Vector3(-0.80, 0.48, -0.025)
-	menu_label.font_size = 27
-	menu_label.pixel_size = 0.0015
+	menu_label.position = Vector3(-0.98, 0.66, -0.03)
+	menu_label.font_size = 23
+	menu_label.pixel_size = 0.00135
 	menu_label.modulate = Color(0.95, 0.97, 1.0)
 	menu_label.text = "ONE TOUCH VR\nPLAYER  |  SHOP\n\nPLAYER PREVIEW\nBlue home kit\n\nSHOP ITEMS"
 	vr_menu.add_child(menu_label)
@@ -349,6 +363,16 @@ func _animate_player_legs(stick: Vector2, delta: float) -> void:
 	var right_hip := Vector3(0.13, hip_height, 0.0)
 	var left_ankle := Vector3(-0.13, 0.08 + left_lift, -left_swing)
 	var right_ankle := Vector3(0.13, 0.08 + right_lift, -right_swing)
+	# In VR, the tracked controllers drive the visible boots directly.
+	# This makes the player's hands act as their feet instead of leaving
+	# the avatar legs disconnected from controller movement.
+	if xr_active and left_controller and right_controller:
+		if left_controller.position.length() > 0.12:
+			var tracked_left := avatar_root.to_local(left_controller.global_position)
+			left_ankle = Vector3(clampf(tracked_left.x, -0.85, -0.05), clampf(tracked_left.y, 0.06, 1.35), clampf(tracked_left.z, -0.9, 0.75))
+		if right_controller.position.length() > 0.12:
+			var tracked_right := avatar_root.to_local(right_controller.global_position)
+			right_ankle = Vector3(clampf(tracked_right.x, 0.05, 0.85), clampf(tracked_right.y, 0.06, 1.35), clampf(tracked_right.z, -0.9, 0.75))
 	_update_leg_segment(left_leg, left_hip, left_ankle)
 	_update_leg_segment(right_leg, right_hip, right_ankle)
 	if left_foot_visual:
