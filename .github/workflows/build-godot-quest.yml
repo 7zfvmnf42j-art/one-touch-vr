@@ -89,28 +89,54 @@ jobs:
           test -f "$MANIFEST"
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("godot-one-touch/android/build/app/src/main/AndroidManifest.xml")
-          s = p.read_text()
-          feature = """    <uses-feature
-                  android:name="android.hardware.vr.headtracking"
-                  android:version="1"
-                  android:required="true" />
-          """
-          if "android.hardware.vr.headtracking" not in s:
-              s = s.replace("    <application\n", feature + "\n    <application\n", 1)
-          meta = '        <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s" />\n'
-          if "com.oculus.supportedDevices" not in s:
-              s = s.replace("    <application\n", "    <application\n" + meta, 1)
-          launcher = '<category android:name="android.intent.category.LAUNCHER" />'
-          vr = '<category android:name="com.oculus.intent.category.VR" />'
-          if vr not in s:
-              if launcher not in s:
-                  raise SystemExit("Quest launcher category could not be found in AndroidManifest.xml")
-              s = s.replace(launcher, launcher + "\n                " + vr, 1)
-          p.write_text(s)
-          if "android.hardware.vr.headtracking" not in s or "com.oculus.intent.category.VR" not in s:
-              raise SystemExit("Quest VR manifest patch did not apply")
-          print("Quest VR manifest declarations added.")
+          import xml.etree.ElementTree as ET
+
+          manifest = Path("godot-one-touch/android/build/app/src/main/AndroidManifest.xml")
+          android = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", android)
+          ET.register_namespace("tools", "http://schemas.android.com/tools")
+          tree = ET.parse(manifest)
+          root = tree.getroot()
+          app = root.find("application")
+          if app is None:
+              raise SystemExit("Android manifest has no application element")
+
+          def attr(name):
+              return "{" + android + "}" + name
+
+          feature_name = "android.hardware.vr.headtracking"
+          if not any(node.get(attr("name")) == feature_name for node in root.findall("uses-feature")):
+              feature = ET.Element("uses-feature")
+              feature.set(attr("name"), feature_name)
+              feature.set(attr("version"), "1")
+              feature.set(attr("required"), "true")
+              app_index = list(root).index(app)
+              root.insert(app_index, feature)
+
+          if not any(node.get(attr("name")) == "com.oculus.supportedDevices" for node in app.findall("meta-data")):
+              meta = ET.Element("meta-data")
+              meta.set(attr("name"), "com.oculus.supportedDevices")
+              meta.set(attr("value"), "quest2|questpro|quest3|quest3s")
+              app.insert(0, meta)
+
+          found_launcher = False
+          for activity in app.findall("activity-alias"):
+              for intent_filter in activity.findall("intent-filter"):
+                  actions = {node.get(attr("name")) for node in intent_filter.findall("action")}
+                  categories = {node.get(attr("name")) for node in intent_filter.findall("category")}
+                  if "android.intent.action.MAIN" in actions and "android.intent.category.LAUNCHER" in categories:
+                      found_launcher = True
+                      if "com.oculus.intent.category.VR" not in categories:
+                          category = ET.Element("category")
+                          category.set(attr("name"), "com.oculus.intent.category.VR")
+                          intent_filter.append(category)
+
+          if not found_launcher:
+              raise SystemExit("Could not find the MAIN/LAUNCHER activity-alias in AndroidManifest.xml")
+
+          ET.indent(tree, space="    ")
+          tree.write(manifest, encoding="utf-8", xml_declaration=True)
+          print("Quest VR manifest patched: headtracking, Quest device support, and VR launch category.")
           PY
 
       - name: Check Android export templates
