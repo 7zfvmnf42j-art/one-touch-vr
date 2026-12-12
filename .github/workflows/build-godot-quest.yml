@@ -157,10 +157,11 @@ jobs:
           unzip -t "$APK"
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$APK" > godot-one-touch/build/badging.txt
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump xmltree "$APK" AndroidManifest.xml > godot-one-touch/build/manifest-tree.txt
           grep -q "sdkVersion:'29'" godot-one-touch/build/badging.txt
           grep -q "targetSdkVersion:'34'" godot-one-touch/build/badging.txt
-          grep -q "android.hardware.vr.headtracking" godot-one-touch/build/badging.txt
-          grep -q "com.oculus.intent.category.VR" godot-one-touch/build/badging.txt
+          grep -q "android.hardware.vr.headtracking" godot-one-touch/build/manifest-tree.txt
+          grep -q "com.oculus.intent.category.VR" godot-one-touch/build/manifest-tree.txt
 
       - name: Publish public APK release
         uses: softprops/action-gh-release@v2
