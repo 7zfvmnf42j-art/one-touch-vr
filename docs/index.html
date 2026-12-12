@@ -2,7 +2,7 @@
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07130f;color:#f4f8f5;font-family:Arial,sans-serif}canvas{display:block}#hud{position:fixed;z-index:5;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none}.brand{font-weight:900;letter-spacing:3px;text-shadow:0 2px 12px #000}.brand span,h1 span{color:#65e69b}#score{background:#071b16dc;border:1px solid #4b8b68;border-radius:12px;padding:9px 14px;font-weight:900}#help{position:fixed;z-index:5;bottom:15px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 30px));text-align:center;color:#e7f5eb;background:#071b16df;border:1px solid #3b7654;border-radius:14px;padding:10px 14px;font-size:13px;line-height:1.4;pointer-events:none}#start{position:fixed;z-index:10;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#16472d,#07130f 72%);padding:22px}.panel{width:min(480px,100%);padding:30px 26px;background:#0b2119;border:1px solid #477b59;border-radius:22px;box-shadow:0 25px 90px #0009;text-align:center}h1{margin:0;font-size:42px;letter-spacing:5px}.panel p{color:#c2d8c8;line-height:1.55;font-size:15px}button{border:0;border-radius:13px;background:#65e69b;color:#071b12;padding:15px 22px;font-weight:900;font-size:15px;letter-spacing:1px}.note{font-size:12px;color:#8da998;margin-top:15px}#status{color:#a8d7b6;font-size:12px;margin-top:12px}#vr-button{position:fixed;z-index:8;bottom:75px;left:50%;transform:translateX(-50%)}
 </style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script></head><body>
-<div id="hud"><div class="brand">ONE <span>TOUCH</span></div><div id="score">GOALS&nbsp; 0</div></div><div id="help">Left stick: move · Right stick: turn · Bring a controller near the ball and squeeze trigger to kick.</div>
+<div id="hud"><div class="brand">ONE <span>TOUCH</span></div><div id="score">GOALS&nbsp; 0</div></div><div id="help">Left stick: move (push up to go forward) · Right stick: turn · Trigger near ball: kick.</div>
 <div id="start"><div class="panel"><h1>ONE <span>TOUCH</span></h1><p>A 3D football training ground built for Meta Quest. Enter immersive VR, move around the pitch and strike the ball at goal.</p><button id="enter">ENTER TRAINING</button><div id="status">Checking VR support…</div><div class="note">WebXR VR prototype · Best played in Meta Quest Browser</div></div></div>
 <script type="module">
 import * as THREE from 'three';
@@ -13,9 +13,15 @@ const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-per
 scene.add(new THREE.HemisphereLight(0xdaf3ff,0x31502e,2));const sun=new THREE.DirectionalLight(0xfff4d8,2.4);sun.position.set(-12,24,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-34;sun.shadow.camera.right=34;sun.shadow.camera.top=34;sun.shadow.camera.bottom=-34;scene.add(sun);
 const M=(c,r=.82)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 function addBox(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
-const turf=M(0x287b3c),chalk=M(0xeaf6e9),dark=M(0x14251d),ivory=M(0xf5f4e9);
-addBox(42,.18,64,turf,0,-.12,-16);
-for(let i=0;i<8;i++){const s=new THREE.Mesh(new THREE.PlaneGeometry(42,8),M(i%2?0x2b8040:0x328b45));s.rotation.x=-Math.PI/2;s.position.set(0,-.022,-44+i*8);scene.add(s)}
+const turf=M(0xffffff,1),chalk=M(0xeaf6e9),dark=M(0x14251d),ivory=M(0xf5f4e9);
+const grassCanvas=document.createElement('canvas');grassCanvas.width=512;grassCanvas.height=512;
+const gc=grassCanvas.getContext('2d');gc.fillStyle='#347b36';gc.fillRect(0,0,512,512);
+let seed=481;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+for(let i=0;i<52000;i++){const x=rand()*512,y=rand()*512;gc.strokeStyle=rand()>.5?'rgba(157,194,105,.24)':'rgba(8,47,20,.22)';gc.lineWidth=.5+rand()*1.2;gc.beginPath();gc.moveTo(x,y);gc.lineTo(x+(rand()-.5)*3,y-2-rand()*5);gc.stroke()}
+const grassTex=new THREE.CanvasTexture(grassCanvas);grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping;grassTex.repeat.set(7,10);grassTex.colorSpace=THREE.SRGBColorSpace;turf.map=grassTex;turf.roughness=1;
+const pitch=new THREE.Mesh(new THREE.PlaneGeometry(42,64),turf);pitch.rotation.x=-Math.PI/2;pitch.position.set(0,-.025,-16);pitch.receiveShadow=true;scene.add(pitch);
+addBox(42,.12,64,M(0x234f2b),0,-.14,-16);
+for(let i=0;i<8;i++){const stripe=new THREE.Mesh(new THREE.PlaneGeometry(42,8),new THREE.MeshBasicMaterial({color:i%2?0x3d9144:0x347e39,transparent:true,opacity:.16}));stripe.rotation.x=-Math.PI/2;stripe.position.set(0,-.018,-44+i*8);scene.add(stripe)}
 function ln(x,z,X,Z){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,.025,z),new THREE.Vector3(X,.025,Z)]);scene.add(new THREE.Line(g,chalk))}
 ln(-20,-46,20,-46);ln(20,-46,20,14);ln(20,14,-20,14);ln(-20,14,-20,-46);ln(-20,-16,20,-16);
 const cc=new THREE.Mesh(new THREE.RingGeometry(4.95,5.08,64),chalk);cc.rotation.x=-Math.PI/2;cc.position.set(0,.026,-16);scene.add(cc);
@@ -33,14 +39,52 @@ for(const x of [-22,22]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.12,.
 const ball=new THREE.Group();const sphere=new THREE.Mesh(new THREE.SphereGeometry(.22,32,24),ivory);sphere.castShadow=true;ball.add(sphere);
 for(let i=0;i<5;i++){const patch=new THREE.Mesh(new THREE.CircleGeometry(.075,5),M(0x101820));patch.position.set(Math.cos(i*1.256)*.16,Math.sin(i*1.256)*.13,.145);patch.lookAt(patch.position.clone().multiplyScalar(2));ball.add(patch)}
 scene.add(ball);ball.position.set(0,.23,3);let velocity=new THREE.Vector3(),goals=0;
-function avatar(x,z,shirt){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.65,4,8),M(shirt));body.position.y=1.12;body.castShadow=true;g.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),M(0xc99570));head.position.y=1.72;g.add(head);for(const s of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.48,3,8),dark);leg.position.set(s*.13,.43,0);g.add(leg)}g.position.set(x,0,z);scene.add(g);return g}
-avatar(0,-42,0xe0b52e);avatar(-5,-25,0xe8eee9);avatar(5,-28,0xe8eee9);avatar(0,-34,0xe8eee9);
+function avatar(x,z,shirt){
+ const g=new THREE.Group(),kit=M(shirt,.72),skin=M(0xb9825c),shorts=M(0x18232a),sock=M(0xe8e8df),boot=M(0x101820);
+ const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.29,.58,6,12),kit);torso.position.y=1.16;torso.castShadow=true;g.add(torso);
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(.09,.1,.13,12),skin);neck.position.y=1.57;g.add(neck);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.19,24,18),skin);head.position.y=1.78;head.castShadow=true;g.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.195,20,12,0,Math.PI*2,0,Math.PI*.48),M(0x29211d));hair.position.y=1.83;g.add(hair);
+ for(const side of [-1,1]){
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.48,5,10),kit);arm.position.set(side*.36,1.18,0);arm.rotation.z=side*.18;g.add(arm);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.075,12,10),skin);hand.position.set(side*.4,.88,0);g.add(hand);
+  const hip=new THREE.Mesh(new THREE.BoxGeometry(.42,.25,.25),shorts);hip.position.set(side*.0,.77,0);g.add(hip);
+  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.42,5,10),skin);leg.material=shorts;leg.position.set(side*.13,.52,0);g.add(leg);
+  const sockMesh=new THREE.Mesh(new THREE.CylinderGeometry(.075,.085,.34,12),sock);sockMesh.position.set(side*.13,.22,0);g.add(sockMesh);
+  const shoe=new THREE.Mesh(new THREE.BoxGeometry(.15,.09,.29),boot);shoe.position.set(side*.13,.075,-.075);g.add(shoe);
+ }
+ g.position.set(x,0,z);scene.add(g);return g
+}
 const controllers=[renderer.xr.getController(0),renderer.xr.getController(1)];
 function kick(c){const p=new THREE.Vector3();c.getWorldPosition(p);const d=ball.position.clone().sub(p);if(d.length()<1.3){const dir=d.lengthSq()>.01?d.normalize():new THREE.Vector3(0,0,-1);velocity.addScaledVector(dir,10);velocity.y=Math.max(velocity.y,2.4)}}
 controllers.forEach((c,i)=>{scene.add(c);const grip=new THREE.Mesh(new THREE.BoxGeometry(.09,.13,.2),M(i?0x5fa7ff:0x68e79a));grip.position.z=-.08;c.add(grip);const foot=new THREE.Mesh(new THREE.BoxGeometry(.18,.09,.32),M(i?0x5fa7ff:0x68e79a));foot.position.set(0,-.13,-.18);c.add(foot);c.addEventListener('selectstart',()=>kick(c));c.addEventListener('squeezestart',()=>kick(c))});
 const rig=new THREE.Group();scene.add(rig);rig.add(camera);rig.position.set(0,0,8);
+const localLegs=new THREE.Group();scene.add(localLegs);
+const shortsMesh=new THREE.Mesh(new THREE.BoxGeometry(.42,.22,.27),M(0x17212a));shortsMesh.position.y=.82;localLegs.add(shortsMesh);
+for(const side of [-1,1]){
+ const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.43,6,12),M(0x17212a));thigh.position.set(side*.13,.52,.02);localLegs.add(thigh);
+ const sock=new THREE.Mesh(new THREE.CylinderGeometry(.075,.085,.36,16),M(0xf0eee4));sock.position.set(side*.13,.22,.02);localLegs.add(sock);
+ const boot=new THREE.Mesh(new THREE.BoxGeometry(.16,.09,.31),M(0x111820));boot.position.set(side*.13,.07,-.075);localLegs.add(boot);
+}
+
 let last=performance.now();
-function update(dt){if(renderer.xr.isPresenting){const session=renderer.xr.getSession();if(session)for(const src of session.inputSources){if(!src.gamepad)continue;const a=src.gamepad.axes,x=a.length>=4?a[2]:a[0],y=a.length>=4?a[3]:a[1];if(src.handedness==='left'&&Math.hypot(x||0,y||0)>.16){const f=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);f.y=0;f.normalize();const r=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);r.y=0;r.normalize();rig.position.addScaledVector(f,-(y||0)*dt*3.2);rig.position.addScaledVector(r,(x||0)*dt*3.2)}if(src.handedness==='right'&&Math.abs(x||0)>.35)rig.rotation.y-=x*dt*1.8}}
+function update(dt){if(renderer.xr.isPresenting){
+ const session=renderer.xr.getSession();
+ if(session)for(const src of session.inputSources){if(!src.gamepad)continue;
+  const a=src.gamepad.axes;let x=0,y=0;
+  if(a.length>=4){x=a[2]||0;y=a[3]||0}else{x=a[0]||0;y=a[1]||0}
+  if(src.handedness==='left'&&Math.hypot(x,y)>.16){
+   const yaw=rig.rotation.y;
+   const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+   const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+   const dead=v=>Math.abs(v)<.14?0:Math.sign(v)*(Math.abs(v)-.14)/.86;
+   rig.position.addScaledVector(forward,-dead(y)*dt*3.4);
+   rig.position.addScaledVector(right,dead(x)*dt*3.4);
+  }
+  if(src.handedness==='right'&&Math.abs(x)>.35)rig.rotation.y-=x*dt*1.8;
+ }
+}
+const headPos=new THREE.Vector3();camera.getWorldPosition(headPos);localLegs.position.set(headPos.x,0,headPos.z+.12);localLegs.rotation.y=rig.rotation.y;
 velocity.y-=9.8*dt;ball.position.addScaledVector(velocity,dt);if(ball.position.y<.22){ball.position.y=.22;if(velocity.y<-.7)velocity.y*=-.48;else velocity.y=0;velocity.x*=.985;velocity.z*=.985}velocity.x*=Math.pow(.994,dt*60);velocity.z*=Math.pow(.994,dt*60);ball.rotation.x+=velocity.z*dt*2.2;ball.rotation.z-=velocity.x*dt*2.2;
 if(Math.abs(ball.position.x)>20){ball.position.x=Math.sign(ball.position.x)*20;velocity.x*=-.65}
 if(ball.position.z< -45&&Math.abs(ball.position.x)<3.66&&ball.position.y<4.7){goals++;document.getElementById('score').innerHTML='GOALS&nbsp; '+goals;ball.position.set(0,.23,3);velocity.set(0,0,0)}else if(ball.position.z>14||ball.position.z< -48){ball.position.z=Math.max(-47,Math.min(13.5,ball.position.z));velocity.z*=-.6}
