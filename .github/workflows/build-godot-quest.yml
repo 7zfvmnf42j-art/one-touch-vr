@@ -30,7 +30,7 @@ jobs:
 
       - name: Install Android build packages
         run: |
-          sdkmanager --install "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          sdkmanager --install "platform-tools" "platforms;android-34" "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.1" "ndk;28.1.13356709"
 
       - name: Install Godot 4.6.2 and export templates
         uses: chickensoft-games/setup-godot@v2
@@ -78,7 +78,42 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-godot-4.6.2-quest-android-
 
-      - name: Check prebuilt Android export templates
+      - name: Prepare Quest Gradle template and VR manifest
+        run: |
+          TEMPLATE="$HOME/.local/share/godot/export_templates/4.6.2.stable/android_source.zip"
+          test -f "$TEMPLATE"
+          rm -rf godot-one-touch/android/build
+          mkdir -p godot-one-touch/android/build
+          unzip -q "$TEMPLATE" -d godot-one-touch/android/build
+          MANIFEST="godot-one-touch/android/build/app/src/main/AndroidManifest.xml"
+          test -f "$MANIFEST"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("godot-one-touch/android/build/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          feature = """    <uses-feature
+                  android:name="android.hardware.vr.headtracking"
+                  android:version="1"
+                  android:required="true" />
+          """
+          if "android.hardware.vr.headtracking" not in s:
+              s = s.replace("    <application\n", feature + "\n    <application\n", 1)
+          meta = '        <meta-data android:name="com.oculus.supportedDevices" android:value="quest2|questpro|quest3|quest3s" />\n'
+          if "com.oculus.supportedDevices" not in s:
+              s = s.replace("    <application\n", "    <application\n" + meta, 1)
+          launcher = '<category android:name="android.intent.category.LAUNCHER" />'
+          vr = '<category android:name="com.oculus.intent.category.VR" />'
+          if vr not in s:
+              if launcher not in s:
+                  raise SystemExit("Quest launcher category could not be found in AndroidManifest.xml")
+              s = s.replace(launcher, launcher + "\n                " + vr, 1)
+          p.write_text(s)
+          if "android.hardware.vr.headtracking" not in s or "com.oculus.intent.category.VR" not in s:
+              raise SystemExit("Quest VR manifest patch did not apply")
+          print("Quest VR manifest declarations added.")
+          PY
+
+      - name: Check Android export templates
         run: |
           test -f "$HOME/.local/share/godot/export_templates/4.6.2.stable/android_debug.apk"
           test -f "$HOME/.local/share/godot/export_templates/4.6.2.stable/android_release.apk"
@@ -88,13 +123,18 @@ jobs:
           mkdir -p godot-one-touch/build
           godot --headless --path godot-one-touch --export-debug "Android Quest" build/OneTouch-Quest3S.apk
 
-      - name: Verify APK and Android signature
+      - name: Verify Quest APK package and signature
         run: |
           APK="godot-one-touch/build/OneTouch-Quest3S.apk"
           test -s "$APK"
           file "$APK"
           unzip -t "$APK"
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$APK" > godot-one-touch/build/badging.txt
+          grep -q "sdkVersion:'29'" godot-one-touch/build/badging.txt
+          grep -q "targetSdkVersion:'34'" godot-one-touch/build/badging.txt
+          grep -q "android.hardware.vr.headtracking" godot-one-touch/build/badging.txt
+          grep -q "com.oculus.intent.category.VR" godot-one-touch/build/badging.txt
 
       - name: Publish public APK release
         uses: softprops/action-gh-release@v2
