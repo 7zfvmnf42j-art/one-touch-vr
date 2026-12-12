@@ -236,6 +236,7 @@ func _apply_selected_item() -> void:
 
 func _handle_vr_controls(delta: float) -> void:
 	if not xr_active or left_controller == null or right_controller == null:
+		_update_avatar_attachment()
 		return
 	var menu_pressed := left_controller.is_button_pressed(&"menu_button") or right_controller.is_button_pressed(&"menu_button")
 	if menu_pressed and not menu_was_pressed:
@@ -274,22 +275,28 @@ func _handle_vr_controls(delta: float) -> void:
 func _update_avatar_attachment() -> void:
 	if avatar_root == null or xr_camera == null:
 		return
+	# Keep the rig rooted at floor level and follow the headset only in X/Z.
+	# This avoids moving the leg rig's origin up and down with head tracking.
 	var head_local := xr_origin.to_local(xr_camera.global_position)
-	avatar_root.position = Vector3(head_local.x, head_local.y - 0.12, head_local.z)
-	var head_yaw := xr_camera.global_rotation.y
-	avatar_root.rotation.y = head_yaw
-	# The Quest controllers are physically in the player's hands. Convert their
-	# movement into virtual feet, but clamp reach so a raised hand can never
-	# pull a leg above the player's waist/head or stretch it off the body.
-	var floor_y := -avatar_root.position.y
-	var left_ankle := Vector3(-0.13, floor_y + 0.10, 0.0)
-	var right_ankle := Vector3(0.13, floor_y + 0.10, 0.0)
-	if left_controller:
-		left_ankle = _clamped_foot_target(left_controller.global_position, floor_y, -0.13)
-	if right_controller:
-		right_ankle = _clamped_foot_target(right_controller.global_position, floor_y, 0.13)
-	var left_hip := Vector3(-0.13, floor_y + 0.82, 0.0)
-	var right_hip := Vector3(0.13, floor_y + 0.82, 0.0)
+	var head_height := clampf(head_local.y, 1.1, 2.1)
+	avatar_root.position = Vector3(head_local.x, 0.0, head_local.z)
+	avatar_root.rotation.y = xr_camera.global_rotation.y
+	if avatar_head:
+		avatar_head.position = Vector3(0.0, head_height - 0.12, 0.0)
+	if avatar_torso:
+		avatar_torso.position = Vector3(0.0, head_height - 0.62, 0.0)
+
+	# Controller poses are converted into the avatar's local space. The
+	# virtual feet stay on the pitch and can lift, but never pass the waist/head.
+	var left_ankle := Vector3(-0.13, 0.08, 0.0)
+	var right_ankle := Vector3(0.13, 0.08, 0.0)
+	if left_controller and left_controller.get_is_active():
+		left_ankle = _clamped_foot_target(left_controller.global_position, head_height, -0.13)
+	if right_controller and right_controller.get_is_active():
+		right_ankle = _clamped_foot_target(right_controller.global_position, head_height, 0.13)
+	var hip_height := maxf(0.35, head_height - 0.78)
+	var left_hip := Vector3(-0.13, hip_height, 0.0)
+	var right_hip := Vector3(0.13, hip_height, 0.0)
 	_update_leg_segment(left_leg, left_hip, left_ankle)
 	_update_leg_segment(right_leg, right_hip, right_ankle)
 	if left_foot_visual:
@@ -297,11 +304,11 @@ func _update_avatar_attachment() -> void:
 	if right_foot_visual:
 		right_foot_visual.position = right_ankle + Vector3(0.0, -0.04, -0.08)
 
-func _clamped_foot_target(controller_world: Vector3, floor_y: float, side_x: float) -> Vector3:
+func _clamped_foot_target(controller_world: Vector3, head_height: float, side_x: float) -> Vector3:
 	var target := avatar_root.to_local(controller_world)
-	target.x = clampf(target.x, side_x - 0.36, side_x + 0.36)
-	target.y = clampf(target.y, floor_y + 0.08, floor_y + 0.62)
-	target.z = clampf(target.z, -0.48, 0.48)
+	target.x = clampf(target.x, side_x - 0.34, side_x + 0.34)
+	target.y = clampf(target.y, 0.06, maxf(0.12, head_height - 0.62))
+	target.z = clampf(target.z, -0.50, 0.50)
 	return target
 
 func _update_leg_segment(leg: MeshInstance3D, hip: Vector3, ankle: Vector3) -> void:
