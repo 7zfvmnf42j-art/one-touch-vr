@@ -124,7 +124,7 @@ jobs:
 
           found_launcher = False
           for activity in app:
-              if local_name(activity.tag) != "activity-alias":
+              if local_name(activity.tag) not in ("activity", "activity-alias"):
                   continue
               for intent_filter in activity:
                   if local_name(intent_filter.tag) != "intent-filter":
