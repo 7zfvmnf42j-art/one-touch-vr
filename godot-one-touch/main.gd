@@ -200,7 +200,10 @@ func _build_vr_menu() -> void:
 	vr_menu.add_child(menu_label)
 	_build_shop_preview()
 	_update_menu_text()
-	vr_menu.visible = false
+	# Show the menu immediately on entering VR so players are never dropped
+	# into an empty stadium with no way to discover the controls.
+	menu_open = true
+	vr_menu.visible = true
 
 func _update_menu_text() -> void:
 	if menu_label == null:
@@ -209,7 +212,7 @@ func _update_menu_text() -> void:
 	for i in range(SHOP_ITEMS.size()):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH VR  |  PLAYER + SHOP\nSelected: %s%s\n\nALL ITEMS\n%s\nUP/DOWN: browse\nTRIGGER: equip  |  MENU: close" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH VR  |  PLAYER + SHOP\nSelected: %s%s\n\nALL ITEMS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: equip\nMENU BUTTON: close / open" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
