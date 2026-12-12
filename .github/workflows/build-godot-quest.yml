@@ -52,8 +52,25 @@ jobs:
       - name: Import and validate project
         run: godot --headless --editor --path godot-one-touch --quit
 
-      - name: Install Godot Android build template
-        run: godot --headless --editor --path godot-one-touch --install-android-build-template
+      - name: Restore Android build template and Gradle cache
+        id: android-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            godot-one-touch/android
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-godot-4.6.2-quest-android-${{ hashFiles('godot-one-touch/export_presets.cfg') }}
+          restore-keys: |
+            ${{ runner.os }}-godot-4.6.2-quest-android-
+
+      - name: Install Godot Android build template when missing
+        run: |
+          if [ -d godot-one-touch/android/build ]; then
+            echo "Using cached Android build template."
+          else
+            godot --headless --editor --path godot-one-touch --install-android-build-template
+          fi
 
       - name: Export Quest APK
         run: |
