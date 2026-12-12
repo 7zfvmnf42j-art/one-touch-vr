@@ -64,14 +64,10 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-godot-4.6.2-quest-android-
 
-      - name: Install Godot Android build template when missing
+      - name: Check prebuilt Android export templates
         run: |
-          if [ -d godot-one-touch/android/build ]; then
-            echo "Using cached Android build template."
-          else
-            godot --headless --editor --path godot-one-touch --install-android-build-template
-          fi
-
+          test -f "$HOME/.local/share/godot/export_templates/4.6.2.stable/android_debug.apk"
+          test -f "$HOME/.local/share/godot/export_templates/4.6.2.stable/android_release.apk"
       - name: Export Quest APK
         run: |
           mkdir -p build
