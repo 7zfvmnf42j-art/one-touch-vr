@@ -52,6 +52,9 @@ jobs:
       - name: Import and validate project
         run: godot --headless --editor --path godot-one-touch --quit
 
+      - name: Install Godot Android build template
+        run: godot --headless --editor --path godot-one-touch --install-android-build-template
+
       - name: Export Quest APK
         run: |
           mkdir -p build
