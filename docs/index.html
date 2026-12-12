@@ -15,7 +15,7 @@ const skyGrad=skyCtx.createLinearGradient(0,0,0,512);
 skyGrad.addColorStop(0,'#1a4474');skyGrad.addColorStop(0.3,'#5b9bd5');
 skyGrad.addColorStop(0.6,'#87CEEB');skyGrad.addColorStop(1,'#b8e6f0');
 skyCtx.fillStyle=skyGrad;skyCtx.fillRect(0,0,2,512);
-const skyTex=new THREE.CanvasTexture(skyTex=skyC);scene.background=skyTex;
+const skyTex=new THREE.CanvasTexture(skyC);scene.background=skyTex;
 scene.fog=new THREE.Fog(0x87CEEB,50,130);
 const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.05,200);
 camera.position.set(0,1.65,0);
@@ -99,32 +99,32 @@ const cc=new THREE.Mesh(new THREE.RingGeometry(4.95,5.1,64),
 cc.rotation.x=-Math.PI/2;cc.position.set(0,.026,-26);scene.add(cc);
 // Goal areas and penalty areas
 // Opponent goal (top)
-addBox(18.32,.02,.02,0xeaf6e9,0,.025,-H/2+.01);
-addBox(18.32,.02,.02,0xeaf6e9,0,.025,-H/2+45);
-addBox(.02,.02,45,0xeaf6e9,-9.15,.025,-H/2+22.5);
-addBox(.02,.02,45,0xeaf6e9,9.15,.025,-H/2+22.5);
+addBox(18.32,.02,.02,M(0xeaf6e9),0,.025,-H/2+.01);
+addBox(18.32,.02,.02,M(0xeaf6e9),0,.025,-H/2+45);
+addBox(.02,.02,45,M(0xeaf6e9),-9.15,.025,-H/2+22.5);
+addBox(.02,.02,45,M(0xeaf6e9),9.15,.025,-H/2+22.5);
 // Penalty area
-addBox(.02,.02,27,0xeaf6e9,-16.5,.025,-H/2+13.5);
-addBox(.02,.02,27,0xeaf6e9,16.5,.025,-H/2+13.5);
-addBox(33,.02,.02,0xeaf6e9,0,.025,-H/2+13.5);
+addBox(.02,.02,27,M(0xeaf6e9),-16.5,.025,-H/2+13.5);
+addBox(.02,.02,27,M(0xeaf6e9),16.5,.025,-H/2+13.5);
+addBox(33,.02,.02,M(0xeaf6e9),0,.025,-H/2+13.5);
 // Penalty spot
 const ps=new THREE.Mesh(new THREE.CircleGeometry(.15,16),new THREE.MeshBasicMaterial({color:0xffffff}));
 ps.rotation.x=-Math.PI/2;ps.position.set(0,.027,-H/2+11);scene.add(ps);
 // 6-yard box
-addBox(.02,.02,11,0xeaf6e9,-5.5,.025,-H/2+5.5);
-addBox(.02,.02,11,0xeaf6e9,5.5,.025,-H/2+5.5);
-addBox(11,.02,.02,0xeaf6e9,0,.025,-H/2+5.5);
+addBox(.02,.02,11,M(0xeaf6e9),-5.5,.025,-H/2+5.5);
+addBox(.02,.02,11,M(0xeaf6e9),5.5,.025,-H/2+5.5);
+addBox(11,.02,.02,M(0xeaf6e9),0,.025,-H/2+5.5);
 // Player area (bottom) - mirror
 ln(-W/2,H/2-36,W/2,H/2-36);
 ln(W/2,H/2-36,W/2,H/2);ln(W/2,H/2,-W/2,H/2);ln(-W/2,H/2,-W/2,-H/2);
 // Player box
-addBox(.02,.02,27,0xeaf6e9,-16.5,.025,H/2-27);
-addBox(.02,.02,27,0xeaf6e9,16.5,.025,H/2-27);
-addBox(33,.02,.02,0xeaf6e9,0,.025,H/2-27);
+addBox(.02,.02,27,M(0xeaf6e9),-16.5,.025,H/2-27);
+addBox(.02,.02,27,M(0xeaf6e9),16.5,.025,H/2-27);
+addBox(33,.02,.02,M(0xeaf6e9),0,.025,H/2-27);
 // 6-yard box (bottom)
-addBox(.02,.02,11,0xeaf6e9,-5.5,.025,H/2-11);
-addBox(.02,.02,11,0xeaf6e9,5.5,.025,H/2-11);
-addBox(11,.02,.02,0xeaf6e9,0,.025,H/2-11);
+addBox(.02,.02,11,M(0xeaf6e9),-5.5,.025,H/2-11);
+addBox(.02,.02,11,M(0xeaf6e9),5.5,.025,H/2-11);
+addBox(11,.02,.02,M(0xeaf6e9),0,.025,H/2-11);
 // --- Goals ---
 // Goal frame
 for(const x of [-3.66,3.66]){
