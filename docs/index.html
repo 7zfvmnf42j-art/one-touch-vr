@@ -371,7 +371,7 @@ function update(dt){
       const footIndex=src.handedness==='left'?0:1;
       if(src.gamepad.buttons[1]?.pressed){
         const ctl=controllers[footIndex],wp=new THREE.Vector3();ctl.getWorldPosition(wp);
-        rig.worldToLocal(wp);
+        rig.worldToLocal(wp);wp.sub(localLegs.position);
         footGroups[footIndex].position.set(
           THREE.MathUtils.clamp(wp.x,-.62,.62),
           THREE.MathUtils.clamp(wp.y,.08,.72),
