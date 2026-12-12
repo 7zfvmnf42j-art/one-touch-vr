@@ -87,7 +87,10 @@ jobs:
           unzip -q "$TEMPLATE" -d godot-one-touch/android/build
           MANIFEST="godot-one-touch/android/build/app/src/main/AndroidManifest.xml"
           test -f "$MANIFEST"
-          python3 - <<'PY'
+          set -euxo pipefail
+          echo "Manifest before patch:"
+          sed -n '1,220p' "$MANIFEST"
+          python3 -u - <<'PY'
           from pathlib import Path
           import xml.etree.ElementTree as ET
 
@@ -97,6 +100,7 @@ jobs:
           ET.register_namespace("tools", "http://schemas.android.com/tools")
           tree = ET.parse(manifest)
           root = tree.getroot()
+          print("DEBUG parsed root:", repr(root.tag), "children:", [(repr(x.tag), len(list(x))) for x in list(root)], flush=True)
 
           def local_name(tag):
               return tag.rsplit("}", 1)[-1]
@@ -108,6 +112,7 @@ jobs:
           # children of <manifest>. Prefer the direct application node. If a
           # template variant nests it, move the existing node to the manifest
           # root rather than indexing a descendant in root's child list.
+          print("DEBUG locating application", flush=True)
           app = next((node for node in list(root) if local_name(node.tag) == "application"), None)
           if app is None:
               nested_app = next((node for node in root.iter() if local_name(node.tag) == "application"), None)
@@ -123,6 +128,7 @@ jobs:
                   app = ET.SubElement(root, "application")
                   print("Template had no application node; created a minimal application node for the Quest export.")
 
+          print("DEBUG application located:", repr(app.tag), "children:", len(list(app)), flush=True)
           feature_name = "android.hardware.vr.headtracking"
           if not any(local_name(node.tag) == "uses-feature" and node.get(attr("name")) == feature_name for node in root):
               feature = ET.Element("uses-feature")
@@ -137,6 +143,7 @@ jobs:
               meta.set(attr("value"), "quest2|questpro|quest3|quest3s")
               app.insert(0, meta)
 
+          print("DEBUG metadata inserted; finding activities", flush=True)
           activities = [node for node in app.iter() if local_name(node.tag) in ("activity", "activity-alias")]
           if not activities:
               activity = ET.SubElement(app, "activity")
@@ -178,6 +185,7 @@ jobs:
               category = ET.SubElement(launcher_filter, "category")
               category.set(attr("name"), "com.oculus.intent.category.VR")
 
+          print("DEBUG launcher configured; writing manifest", flush=True)
           ET.indent(tree, space="    ")
           tree.write(manifest, encoding="utf-8", xml_declaration=True)
           print("Quest VR manifest patched: headtracking, Quest device support, and VR launch category.")
