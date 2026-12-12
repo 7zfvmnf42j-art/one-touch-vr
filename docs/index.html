@@ -1,98 +1,390 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#071b16"><title>One Touch — VR Football</title>
-<style>
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07130f;color:#f4f8f5;font-family:Arial,sans-serif}canvas{display:block}#hud{position:fixed;z-index:5;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none}.brand{font-weight:900;letter-spacing:3px;text-shadow:0 2px 12px #000}.brand span,h1 span{color:#65e69b}#score{background:#071b16dc;border:1px solid #4b8b68;border-radius:12px;padding:9px 14px;font-weight:900}#help{position:fixed;z-index:5;bottom:15px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 30px));text-align:center;color:#e7f5eb;background:#071b16df;border:1px solid #3b7654;border-radius:14px;padding:10px 14px;font-size:13px;line-height:1.4;pointer-events:none}#start{position:fixed;z-index:10;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#16472d,#07130f 72%);padding:22px}.panel{width:min(480px,100%);padding:30px 26px;background:#0b2119;border:1px solid #477b59;border-radius:22px;box-shadow:0 25px 90px #0009;text-align:center}h1{margin:0;font-size:42px;letter-spacing:5px}.panel p{color:#c2d8c8;line-height:1.55;font-size:15px}button{border:0;border-radius:13px;background:#65e69b;color:#071b12;padding:15px 22px;font-weight:900;font-size:15px;letter-spacing:1px}.note{font-size:12px;color:#8da998;margin-top:15px}#status{color:#a8d7b6;font-size:12px;margin-top:12px}#vr-button{position:fixed;z-index:8;bottom:75px;left:50%;transform:translateX(-50%)}
-</style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script></head><body>
-<div id="hud"><div class="brand">ONE <span>TOUCH</span></div><div id="score">GOALS&nbsp; 0</div></div><div id="help">Left stick: move (push up to go forward) · Right stick: turn · Trigger near ball: kick.</div>
-<div id="start"><div class="panel"><h1>ONE <span>TOUCH</span></h1><p>A 3D football training ground built for Meta Quest. Enter immersive VR, move around the pitch and strike the ball at goal.</p><button id="enter">ENTER TRAINING</button><div id="status">Checking VR support…</div><div class="note">WebXR VR prototype · Best played in Meta Quest Browser</div></div></div>
-<script type="module">
+&lt;!doctype html&gt;&lt;html lang="en"&gt;&lt;head&gt;&lt;meta charset="utf-8"&gt;&lt;meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"&gt;&lt;meta name="theme-color" content="#071b16"&gt;&lt;title&gt;One Touch — VR Football&lt;/title&gt;
+&lt;style&gt;
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07130f;color:#f4f8f5;font-family:system-ui,-apple-system,sans-serif}canvas{display:block}#hud{position:fixed;z-index:5;top:12px;left:14px;right:14px;display:flex;justify-content:space-between;pointer-events:none}.brand{font-weight:900;letter-spacing:3px;text-shadow:0 2px 12px #000}.brand span,h1 span{color:#65e69b}#score{background:#071b16dc;border:1px solid #4b8b68;border-radius:12px;padding:9px 14px;font-weight:900}#help{position:fixed;z-index:5;bottom:15px;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 30px));text-align:center;color:#e7f5eb;background:#071b16df;border:1px solid #3b7654;border-radius:14px;padding:10px 14px;font-size:13px;line-height:1.4;pointer-events:none}#start{position:fixed;z-index:10;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#16472d,#07130f 72%);padding:22px}.panel{width:min(480px,100%);padding:30px 26px;background:#0b2119;border:1px solid #477b59;border-radius:22px;box-shadow:0 25px 90px #0009;text-align:center}h1{margin:0;font-size:42px;letter-spacing:5px}.panel p{color:#c2d8c8;line-height:1.55;font-size:15px}button{border:0;border-radius:13px;background:#65e69b;color:#071b12;padding:15px 22px;font-weight:900;font-size:15px;letter-spacing:1px;cursor:pointer}.note{font-size:12px;color:#8da998;margin-top:15px}#status{color:#a8d7b6;font-size:12px;margin-top:12px}#vr-button{position:fixed;z-index:8;bottom:75px;left:50%;transform:translateX(-50%)}
+&lt;/style&gt;&lt;script type="importmap"&gt;{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}&lt;/script&gt;&lt;/head&gt;&lt;body&gt;
+&lt;div id="hud"&gt;&lt;div class="brand"&gt;ONE &lt;span&gt;TOUCH&lt;/span&gt;&lt;/div&gt;&lt;div id="score"&gt;GOALS&nbsp; 0&lt;/div&gt;&lt;/div&gt;&lt;div id="help"&gt;Left stick: move (push forward to go ahead) · Right stick: turn · Trigger near ball: kick.&lt;/div&gt;
+&lt;div id="start"&gt;&lt;div class="panel"&gt;&lt;h1&gt;ONE &lt;span&gt;TOUCH&lt;/span&gt;&lt;/h1&gt;&lt;p&gt;A 3D football training ground built for Meta Quest. Enter immersive VR, move around the pitch and strike the ball at goal.&lt;/p&gt;&lt;button id="enter"&gt;ENTER TRAINING&lt;/button&gt;&lt;div id="status"&gt;Checking VR support…&lt;/div&gt;&lt;div class="note"&gt;WebXR VR prototype · Best played in Meta Quest Browser&lt;/div&gt;&lt;/div&gt;&lt;/div&gt;
+&lt;script type="module"&gt;
 import * as THREE from 'three';
-
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc5df);scene.fog=new THREE.Fog(0x8bc5df,48,115);
-const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.05,180);camera.position.set(0,1.65,0);
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;document.body.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xdaf3ff,0x31502e,2));const sun=new THREE.DirectionalLight(0xfff4d8,2.4);sun.position.set(-12,24,10);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-34;sun.shadow.camera.right=34;sun.shadow.camera.top=34;sun.shadow.camera.bottom=-34;scene.add(sun);
+// --- Scene & Renderer ---
+const scene=new THREE.Scene();
+// Sky gradient background
+const skyC=document.createElement('canvas');skyC.width=2;skyC.height=512;
+const skyCtx=skyC.getContext('2d');
+const skyGrad=skyCtx.createLinearGradient(0,0,0,512);
+skyGrad.addColorStop(0,'#1a4474');skyGrad.addColorStop(0.3,'#5b9bd5');
+skyGrad.addColorStop(0.6,'#87CEEB');skyGrad.addColorStop(1,'#b8e6f0');
+skyCtx.fillStyle=skyGrad;skyCtx.fillRect(0,0,2,512);
+const skyTex=new THREE.CanvasTexture(skyTex=skyC);scene.background=skyTex;
+scene.fog=new THREE.Fog(0x87CEEB,50,130);
+const camera=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.05,200);
+camera.position.set(0,1.65,0);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.xr.enabled=true;
+renderer.xr.setReferenceSpaceType('local-floor');
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.2;
+document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xcde8ff,0x2e6b30,2.5));
+const sun=new THREE.DirectionalLight(0xfff8e0,3);sun.position.set(-15,30,12);
+sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-35;sun.shadow.camera.right=35;
+sun.shadow.camera.top=35;sun.shadow.camera.bottom=-35;
+sun.shadow.camera.near=1;sun.shadow.camera.far=80;
+sun.shadow.bias=-.001;
+scene.add(sun);
+// Add ambient fill light
+scene.add(new THREE.AmbientLight(0x8899aa,0.3));
 const M=(c,r=.82)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
 function addBox(w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
-const turf=M(0xffffff,1),chalk=M(0xeaf6e9),dark=M(0x14251d),ivory=M(0xf5f4e9);
-const grassCanvas=document.createElement('canvas');grassCanvas.width=512;grassCanvas.height=512;
-const gc=grassCanvas.getContext('2d');gc.fillStyle='#347b36';gc.fillRect(0,0,512,512);
-let seed=481;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
-for(let i=0;i<52000;i++){const x=rand()*512,y=rand()*512;gc.strokeStyle=rand()>.5?'rgba(157,194,105,.24)':'rgba(8,47,20,.22)';gc.lineWidth=.5+rand()*1.2;gc.beginPath();gc.moveTo(x,y);gc.lineTo(x+(rand()-.5)*3,y-2-rand()*5);gc.stroke()}
-const grassTex=new THREE.CanvasTexture(grassCanvas);grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping;grassTex.repeat.set(7,10);grassTex.colorSpace=THREE.SRGBColorSpace;turf.map=grassTex;turf.roughness=1;
-const pitch=new THREE.Mesh(new THREE.PlaneGeometry(42,64),turf);pitch.rotation.x=-Math.PI/2;pitch.position.set(0,-.025,-16);pitch.receiveShadow=true;scene.add(pitch);
-addBox(42,.12,64,M(0x234f2b),0,-.14,-16);
-for(let i=0;i<8;i++){const stripe=new THREE.Mesh(new THREE.PlaneGeometry(42,8),new THREE.MeshBasicMaterial({color:i%2?0x3d9144:0x347e39,transparent:true,opacity:.16}));stripe.rotation.x=-Math.PI/2;stripe.position.set(0,-.018,-44+i*8);scene.add(stripe)}
-function ln(x,z,X,Z){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,.025,z),new THREE.Vector3(X,.025,Z)]);scene.add(new THREE.Line(g,chalk))}
-ln(-20,-46,20,-46);ln(20,-46,20,14);ln(20,14,-20,14);ln(-20,14,-20,-46);ln(-20,-16,20,-16);
-const cc=new THREE.Mesh(new THREE.RingGeometry(4.95,5.08,64),chalk);cc.rotation.x=-Math.PI/2;cc.position.set(0,.026,-16);scene.add(cc);
-addBox(12,.03,.04,chalk,0,.025,-45.95);addBox(12,.03,.04,chalk,0,.025,13.95);
-for(const z of [-45,13]){addBox(20,.03,.04,chalk,0,.025,z);addBox(.04,.03,12,chalk,-10,.025,z===-45?-39:7);addBox(.04,.03,12,chalk,10,.025,z===-45?-39:7)}
-// goal frame and net
-for(const x of [-3.66,3.66])addBox(.16,4.7,.16,ivory,x,2.35,-46);
-addBox(7.48,.16,.16,ivory,0,4.7,-46);
-const net=new THREE.Mesh(new THREE.BoxGeometry(7.3,4.5,2.1),new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,opacity:.2}));net.position.set(0,2.25,-47);scene.add(net);
-// stadium stands, seat tiers, spectators
-for(const side of [-1,1]){addBox(5,5,68,M(0x253944),side*24,2.2,-16);for(let row=0;row<5;row++)addBox(5.5,.16,68,M(row%2?0x394e59:0x31434e),side*(21.5+row*.7),.1+row*.78,-16);for(let i=0;i<55;i++){const fan=new THREE.Mesh(new THREE.BoxGeometry(.32,.65,.3),M([0xe8e5d9,0xc84c42,0x2e7bb5,0xe3c15d][i%4]));fan.position.set(side*(22.5+(i%3)*.5),1.1+Math.floor(i/3)*.52,-45+(i%19)*3.2);scene.add(fan)}}
-for(const z of [-49,16]){addBox(52,5,3,M(0x243a42),0,3,z);for(let i=0;i<18;i++)addBox(2.7,1.4,.08,M([0x194d37,0x173f61,0x8a302c][i%3]),-24+i*2.8,3,z-1.6)}
-for(const x of [-22,22]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,13,8),dark);p.position.set(x,6,-39);scene.add(p);addBox(2.6,.8,.45,ivory,x,12.3,-39)}
-// stylised ball
-const ball=new THREE.Group();const sphere=new THREE.Mesh(new THREE.SphereGeometry(.22,32,24),ivory);sphere.castShadow=true;ball.add(sphere);
-for(let i=0;i<5;i++){const patch=new THREE.Mesh(new THREE.CircleGeometry(.075,5),M(0x101820));patch.position.set(Math.cos(i*1.256)*.16,Math.sin(i*1.256)*.13,.145);patch.lookAt(patch.position.clone().multiplyScalar(2));ball.add(patch)}
-scene.add(ball);ball.position.set(0,.23,3);let velocity=new THREE.Vector3(),goals=0;
-function avatar(x,z,shirt){
- const g=new THREE.Group(),kit=M(shirt,.72),skin=M(0xb9825c),shorts=M(0x18232a),sock=M(0xe8e8df),boot=M(0x101820);
- const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.29,.58,6,12),kit);torso.position.y=1.16;torso.castShadow=true;g.add(torso);
- const neck=new THREE.Mesh(new THREE.CylinderGeometry(.09,.1,.13,12),skin);neck.position.y=1.57;g.add(neck);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.19,24,18),skin);head.position.y=1.78;head.castShadow=true;g.add(head);
- const hair=new THREE.Mesh(new THREE.SphereGeometry(.195,20,12,0,Math.PI*2,0,Math.PI*.48),M(0x29211d));hair.position.y=1.83;g.add(hair);
- for(const side of [-1,1]){
-  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.48,5,10),kit);arm.position.set(side*.36,1.18,0);arm.rotation.z=side*.18;g.add(arm);
-  const hand=new THREE.Mesh(new THREE.SphereGeometry(.075,12,10),skin);hand.position.set(side*.4,.88,0);g.add(hand);
-  const hip=new THREE.Mesh(new THREE.BoxGeometry(.42,.25,.25),shorts);hip.position.set(side*.0,.77,0);g.add(hip);
-  const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.42,5,10),skin);leg.material=shorts;leg.position.set(side*.13,.52,0);g.add(leg);
-  const sockMesh=new THREE.Mesh(new THREE.CylinderGeometry(.075,.085,.34,12),sock);sockMesh.position.set(side*.13,.22,0);g.add(sockMesh);
-  const shoe=new THREE.Mesh(new THREE.BoxGeometry(.15,.09,.29),boot);shoe.position.set(side*.13,.075,-.075);g.add(shoe);
- }
- g.position.set(x,0,z);scene.add(g);return g
+// --- Improved Grass/Pitch ---
+const turf=M(0xffffff,1);
+// Create realistic grass texture with multiple colors and patterns
+const grassCanvas=document.createElement('canvas');grassCanvas.width=1024;grassCanvas.height=1024;
+const gc=grassCanvas.getContext('2d');
+// Base green
+gc.fillStyle='#2d7a32';gc.fillRect(0,0,1024,1024);
+// Add variation with lighter/darker green patches
+for(let i=0;i&lt;3000;i++){
+  const x=Math.random()*1024,y=Math.random()*1024;
+  const shade=Math.random();
+  if(shade&lt;.33){gc.fillStyle='rgba(42,120,40,.15)'}
+  else if(shade&lt;.66){gc.fillStyle='rgba(60,150,60,.12)'}
+  else{gc.fillStyle='rgba(20,60,20,.1)'}
+  gc.fillRect(x,y,8+Math.random()*16,8+Math.random()*16);
 }
+// Grass blades
+for(let i=0;i&lt;80000;i++){
+  const x=Math.random()*1024,y=Math.random()*1024;
+  const g=Math.floor(100+Math.random()*80);
+  const r=Math.floor(30+Math.random()*40);
+  gc.strokeStyle=`rgba(${r},${g},${Math.floor(r*.3)},.25)`;
+  gc.lineWidth=.5+Math.random()*.8;
+  gc.beginPath();gc.moveTo(x,y);
+  gc.lineTo(x+(Math.random()-.5)*4,y-3-Math.random()*6);gc.stroke();
+}
+const grassTex=new THREE.CanvasTexture(grassCanvas);
+grassTex.wrapS=grassTex.wrapT=THREE.RepeatWrapping;
+grassTex.repeat.set(10,15);grassTex.colorSpace=THREE.SRGBColorSpace;
+turf.map=grassTex;turf.roughness=1;
+// Main pitch
+const pitch=new THREE.Mesh(new THREE.PlaneGeometry(68,105),turf);
+pitch.rotation.x=-Math.PI/2;pitch.position.set(0,-.025,-26);
+pitch.receiveShadow=true;scene.add(pitch);
+// Pitch border/dirt
+addBox(70,.1,107,M(0x234f2b),0,-.14,-26);
+// Grass stripes (lighter bands)
+for(let i=0;i&lt;12;i++){
+  const stripe=new THREE.Mesh(new THREE.PlaneGeometry(68,8.75),
+    new THREE.MeshStandardMaterial({color:i%2?0x3d9144:0x347e39,roughness:1,transparent:true,opacity:.12}));
+  stripe.rotation.x=-Math.PI/2;stripe.position.set(0,-.018,-78+i*8.75);scene.add(stripe);
+}
+// --- Pitch Lines ---
+function ln(x,z,X,Z){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x,.025,z),new THREE.Vector3(X,.025,Z)]);scene.add(new THREE.Line(g,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.75})))}
+const W=68,H=105;
+// Outer boundary
+ln(-W/2,-H/2,W/2,-H/2);ln(W/2,-H/2,W/2,H/2-36);
+ln(W/2,H/2-36,-W/2,H/2-36);ln(-W/2,H/2-36,-W/2,-H/2);
+// Halfway line
+ln(-W/2,0,W/2,0);
+// Center circle
+const cc=new THREE.Mesh(new THREE.RingGeometry(4.95,5.1,64),
+  new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.75}));
+cc.rotation.x=-Math.PI/2;cc.position.set(0,.026,-26);scene.add(cc);
+// Goal areas and penalty areas
+// Opponent goal (top)
+addBox(18.32,.02,.02,0xeaf6e9,0,.025,-H/2+.01);
+addBox(18.32,.02,.02,0xeaf6e9,0,.025,-H/2+45);
+addBox(.02,.02,45,0xeaf6e9,-9.15,.025,-H/2+22.5);
+addBox(.02,.02,45,0xeaf6e9,9.15,.025,-H/2+22.5);
+// Penalty area
+addBox(.02,.02,27,0xeaf6e9,-16.5,.025,-H/2+13.5);
+addBox(.02,.02,27,0xeaf6e9,16.5,.025,-H/2+13.5);
+addBox(33,.02,.02,0xeaf6e9,0,.025,-H/2+13.5);
+// Penalty spot
+const ps=new THREE.Mesh(new THREE.CircleGeometry(.15,16),new THREE.MeshBasicMaterial({color:0xffffff}));
+ps.rotation.x=-Math.PI/2;ps.position.set(0,.027,-H/2+11);scene.add(ps);
+// 6-yard box
+addBox(.02,.02,11,0xeaf6e9,-5.5,.025,-H/2+5.5);
+addBox(.02,.02,11,0xeaf6e9,5.5,.025,-H/2+5.5);
+addBox(11,.02,.02,0xeaf6e9,0,.025,-H/2+5.5);
+// Player area (bottom) - mirror
+ln(-W/2,H/2-36,W/2,H/2-36);
+ln(W/2,H/2-36,W/2,H/2);ln(W/2,H/2,-W/2,H/2);ln(-W/2,H/2,-W/2,-H/2);
+// Player box
+addBox(.02,.02,27,0xeaf6e9,-16.5,.025,H/2-27);
+addBox(.02,.02,27,0xeaf6e9,16.5,.025,H/2-27);
+addBox(33,.02,.02,0xeaf6e9,0,.025,H/2-27);
+// 6-yard box (bottom)
+addBox(.02,.02,11,0xeaf6e9,-5.5,.025,H/2-11);
+addBox(.02,.02,11,0xeaf6e9,5.5,.025,H/2-11);
+addBox(11,.02,.02,0xeaf6e9,0,.025,H/2-11);
+// --- Goals ---
+// Goal frame
+for(const x of [-3.66,3.66]){
+  const post=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,2.44,12),new THREE.MeshStandardMaterial({color:0xf5f5f0,roughness:.3,metalness:.5}));
+  post.position.set(x,1.22,-51.5);post.castShadow=true;scene.add(post);
+}
+const crossbar=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,7.32,12),new THREE.MeshStandardMaterial({color:0xf5f5f0,roughness:.3,metalness:.5}));
+crossbar.rotation.z=Math.PI/2;crossbar.position.set(0,2.44,-51.5);crossbar.castShadow=true;scene.add(crossbar);
+// Back posts
+for(const x of [-3.66,3.66]){
+  const post=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,2.44,12),new THREE.MeshStandardMaterial({color:0xe8e8e0,roughness:.4}));
+  post.position.set(x,1.22,-53.6);post.castShadow=true;scene.add(post);
+}
+const crossbar2=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,7.32,12),new THREE.MeshStandardMaterial({color:0xe8e8e0,roughness:.4}));
+crossbar2.rotation.z=Math.PI/2;crossbar2.position.set(0,2.44,-53.6);crossbar2.castShadow=true;scene.add(crossbar2);
+// Net (back and sides)
+const netMat=new THREE.MeshBasicMaterial({color:0xffffff,wireframe:true,transparent:true,opacity:.25});
+// Back net
+const backNet=new THREE.Mesh(new THREE.PlaneGeometry(7.32,2.44),netMat);
+backNet.position.set(0,1.22,-53.6);scene.add(backNet);
+// Side nets
+for(const x of [-3.66,3.66]){
+  const sideNet=new THREE.Mesh(new THREE.PlaneGeometry(2.1,2.44),netMat);
+  sideNet.position.set(x,1.22,-52.55);sideNet.rotation.y=x&gt;0?Math.PI/2:-Math.PI/2;scene.add(sideNet);
+}
+// Top net
+const topNet=new THREE.Mesh(new THREE.PlaneGeometry(7.32,2.1),netMat);
+topNet.rotation.x=Math.PI/2;topNet.position.set(0,2.44,-52.55);scene.add(topNet);
+// Goal crossbar padding
+const padMat=M(0x1a5a2a,.6);
+addBox(.12,.12,.12,padMat,-3.66,2.44,-51.5);addBox(.12,.12,.12,padMat,3.66,2.44,-51.5);
+// --- Stadium Stands ---
+const standMat=M(0x2c3e50,.9);
+const seatColors=[0xc0392b,0x2980b9,0xf39c12,0x27ae60,0x8e44ad,0xe67e22,0x1abc9c];
+function buildStand(sideX){
+  const sx=sideX;
+  // Wall
+  addBox(4,6,107,M(0x2c3e50),sx*26,3,-26);
+  // Roof overhang
+  addBox(5,.15,110,M(0x1a252f),sx*25.5,6.2,-26);
+  // Support pillars
+  for(let z=-51;z&lt;23;z+=12.5){
+    const p=new THREE.Mesh(new THREE.CylinderGeometry(.2,.25,6,8),M(0x34495e));
+    p.position.set(sx*25,3,z);p.castShadow=true;scene.add(p);
+  }
+  // Seat rows (tiered)
+  for(let row=0;row&lt;6;row++){
+    const rw=4.2+row*.4,ry=.2+row*.9,rz=sx*(23.8-row*.5);
+    const seatRow=new THREE.Mesh(new THREE.BoxGeometry(rw,.1,107),
+      new THREE.MeshStandardMaterial({color:seatColors[row%seatColors.length],roughness:.8}));
+    seatRow.position.set(sx*25.5,ry,rz);seatRow.receiveShadow=true;scene.add(seatRow);
+  }
+  // Standing fans in lower tiers
+  for(let i=0;i&lt;80;i++){
+    const row=Math.floor(i/14),col=i%14;
+    const fan=new THREE.Mesh(new THREE.BoxGeometry(.25,.7,.25),M(seatColors[(i+row)%seatColors.length]));
+    fan.position.set(sx*(23+col*.6),1.1+row*.8,-76+row*5+Math.random()*3);
+    fan.castShadow=true;scene.add(fan);
+  }
+}
+buildStand(-1);buildStand(1);
+// Back stands (behind goal)
+for(const z of [-55,13.5]){
+  addBox(70,6,.8,M(0x2c3e50),0,4,z);
+  // Seats behind goal
+  for(let row=0;row&lt;4;row++){
+    for(let i=0;i&lt;20;i++){
+      const fan=new THREE.Mesh(new THREE.BoxGeometry(.22,.6,.2),M(seatColors[(i+row)%seatColors.length]));
+      fan.position.set(-33+i*3.5,1.2+row*.75,z+(row&lt;2?.4:0));
+      fan.castShadow=true;scene.add(fan);
+    }
+  }
+}
+// Stadium lights
+for(const x of [-35,35]){
+  for(const z of [-45,-16,13]){
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.15,.2,18,8),M(0x555555,0.5));
+    pole.position.set(x,9,z);pole.castShadow=true;scene.add(pole);
+    const lightBox=new THREE.Mesh(new THREE.BoxGeometry(2,.3,.8),
+      new THREE.MeshStandardMaterial({color:0xffffee,emissive:0xffffcc,emissiveIntensity:2}));
+    lightBox.position.set(x,17.8,z);scene.add(lightBox);
+    const dirLight=new THREE.DirectionalLight(0xfff5e0,.3);
+    dirLight.position.set(x,18,z);scene.add(dirLight);
+  }
+}
+// --- Stylised Ball ---
+const ball=new THREE.Group();
+const ballSphere=new THREE.Mesh(new THREE.SphereGeometry(.22,32,24),
+  new THREE.MeshStandardMaterial({color:0xf5f4e9,roughness:.4,metalness:.1}));
+ballSphere.castShadow=true;ball.add(ballSphere);
+// Pentagon patches
+for(let i=0;i&lt;8;i++){
+  const patch=new THREE.Mesh(new THREE.CircleGeometry(.07,5),M(0x101820,.8));
+  const phi=Math.acos(1-2*(i+1)/8);const theta=i*Math.PI*(1+Math.sqrt(5));
+  patch.position.set(Math.sin(phi)*Math.cos(theta)*.17,Math.sin(phi)*Math.sin(theta)*.17,Math.cos(phi)*.17);
+  patch.lookAt(patch.position.clone().multiplyScalar(2));ball.add(patch);
+}
+scene.add(ball);ball.position.set(0,.23,3);
+let velocity=new THREE.Vector3(),goals=0;
+// --- Player Models ---
+function avatar(x,z,shirt,skintone,shorts,sock){
+  const g=new THREE.Group();
+  const kit=M(shirt,.72),skin=M(skintone,0.7),sh=M(shorts||0x18232a,.7),so=M(sock||0xe8e8df,.6),boot=M(0x101820);
+  // Torso with slight taper
+  const torsoGeo=new THREE.CylinderGeometry(.22,.26,.65,8);
+  const torso=new THREE.Mesh(torsoGeo,kit);torso.position.y=1.15;torso.castShadow=true;g.add(torso);
+  // Collar/neck
+  const collar=new THREE.Mesh(new THREE.CylinderGeometry(.12,.15,.12,8),
+    new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5}));
+  collar.position.y=1.48;g.add(collar);
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.08,.09,.1,8),skin);
+  neck.position.y=1.58;g.add(neck);
+  // Head
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.18,20,16),skin);
+  head.position.y=1.8;head.castShadow=true;g.add(head);
+  // Hair
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(.185,16,12,0,Math.PI*2,0,Math.PI*.45),M(0x1a120e));
+  hair.position.y=1.85;g.add(hair);
+  // Arms with proper proportions
+  for(const side of [-1,1]){
+    const upperArm=new THREE.Mesh(new THREE.CapsuleGeometry(.07,.32,4,8),kit);
+    upperArm.position.set(side*.33,1.2,0);upperArm.rotation.z=side*.15;g.add(upperArm);
+    const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(.06,.28,4,8),skin);
+    forearm.position.set(side*.38,.88,0);forearm.rotation.z=side*.1;g.add(forearm);
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(.065,10,8),skin);
+    hand.position.set(side*.4,.68,0);g.add(hand);
+  }
+  // Shorts
+  const hip=new THREE.Mesh(new THREE.BoxGeometry(.44,.22,.26),sh);
+  hip.position.set(0,.78,0);hip.castShadow=true;g.add(hip);
+  // Legs with realistic proportions
+  for(const side of [-1,1]){
+    // Thigh
+    const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.1,.38,5,10),sh);
+    thigh.position.set(side*.12,.55,.01);thigh.castShadow=true;g.add(thigh);
+    // Shin
+    const shin=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.36,5,10),so);
+    shin.position.set(side*.12,.25,.01);shin.castShadow=true;g.add(shin);
+    // Sock detail stripe
+    const stripe=new THREE.Mesh(new THREE.CylinderGeometry(.092,.092,.04,12),
+      new THREE.MeshStandardMaterial({color:0x111111,roughness:.6}));
+    stripe.position.set(side*.12,.38,.01);g.add(stripe);
+    // Boot
+    const shoe=new THREE.Mesh(new THREE.BoxGeometry(.14,.08,.28),boot);
+    shoe.position.set(side*.12,.06,-.06);shoe.castShadow=true;g.add(shoe);
+    // Boot studs
+    for(const s of [-.04,.04]){
+      const stud=new THREE.Mesh(new THREE.CylinderGeometry(.015,.015,.03,6),boot);
+      stud.position.set(side*.12+s,.01,-.1);g.add(stud);
+    }
+  }
+  g.position.set(x,0,z);scene.add(g);return g
+}
+// Create opponent players
+const oppColor=0xc0392b;const oppSkin=0xb9825c;
+const opponents=[];
+const oppPositions=[[0,28],[-10,35],[10,35],[-15,50],[15,50],[0,45],[-8,20],[8,20]];
+oppPositions.forEach(p=>opponents.push(avatar(p[0],p[1],oppColor,oppSkin)));
+// --- VR Controllers ---
 const controllers=[renderer.xr.getController(0),renderer.xr.getController(1)];
-function kick(c){const p=new THREE.Vector3();c.getWorldPosition(p);const d=ball.position.clone().sub(p);if(d.length()<1.3){const dir=d.lengthSq()>.01?d.normalize():new THREE.Vector3(0,0,-1);velocity.addScaledVector(dir,10);velocity.y=Math.max(velocity.y,2.4)}}
-controllers.forEach((c,i)=>{scene.add(c);const grip=new THREE.Mesh(new THREE.BoxGeometry(.09,.13,.2),M(i?0x5fa7ff:0x68e79a));grip.position.z=-.08;c.add(grip);const foot=new THREE.Mesh(new THREE.BoxGeometry(.18,.09,.32),M(i?0x5fa7ff:0x68e79a));foot.position.set(0,-.13,-.18);c.add(foot);c.addEventListener('selectstart',()=>kick(c));c.addEventListener('squeezestart',()=>kick(c))});
+function kick(c){
+  const p=new THREE.Vector3();c.getWorldPosition(p);
+  const d=ball.position.clone().sub(p);
+  if(d.length()&lt;1.8){
+    const dir=d.lengthSq()&gt;.01?d.normalize():new THREE.Vector3(0,0,-1);
+    velocity.addScaledVector(dir,12);velocity.y=Math.max(velocity.y,3);
+    // Visual feedback - brief flash
+    ballSphere.material.emissive=new THREE.Color(0xffffff);
+    ballSphere.material.emissiveIntensity=2;
+    setTimeout(()=>{ballSphere.material.emissiveIntensity=0},100);
+  }
+}
+controllers.forEach((c,i)=>{
+  scene.add(c);
+  // Controller grip
+  const grip=new THREE.Mesh(new THREE.BoxGeometry(.08,.12,.22),M(i?0x5fa7ff:0x68e79a));
+  grip.position.z=-.08;c.add(grip);
+  // Controller trigger indicator
+  const trigg=new THREE.Mesh(new THREE.BoxGeometry(.12,.06,.08),M(0x333333));
+  trigg.position.set(0,-.06,-.2);c.add(trigg);
+  c.addEventListener('selectstart',()=>kick(c));
+  c.addEventListener('squeezestart',()=>kick(c));
+});
+// --- Player Body (VR legs visible) ---
 const rig=new THREE.Group();scene.add(rig);rig.add(camera);rig.position.set(0,0,8);
 const localLegs=new THREE.Group();scene.add(localLegs);
-const shortsMesh=new THREE.Mesh(new THREE.BoxGeometry(.42,.22,.27),M(0x17212a));shortsMesh.position.y=.82;localLegs.add(shortsMesh);
+// Shorts
+const shortsMesh=new THREE.Mesh(new THREE.BoxGeometry(.44,.24,.28),M(0x17212a));
+shortsMesh.position.y=.84;localLegs.add(shortsMesh);
+// Legs - thicker, more visible
 for(const side of [-1,1]){
- const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.43,6,12),M(0x17212a));thigh.position.set(side*.13,.52,.02);localLegs.add(thigh);
- const sock=new THREE.Mesh(new THREE.CylinderGeometry(.075,.085,.36,16),M(0xf0eee4));sock.position.set(side*.13,.22,.02);localLegs.add(sock);
- const boot=new THREE.Mesh(new THREE.BoxGeometry(.16,.09,.31),M(0x111820));boot.position.set(side*.13,.07,-.075);localLegs.add(boot);
+  const thigh=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.42,6,12),M(0x17212a));
+  thigh.position.set(side*.14,.55,.03);thigh.castShadow=true;localLegs.add(thigh);
+  const calf=new THREE.Mesh(new THREE.CapsuleGeometry(.09,.36,6,12),M(0xf0eee4));
+  calf.position.set(side*.14,.22,.03);calf.castShadow=true;localLegs.add(calf);
+  // Stripe on sock
+  const stripe=new THREE.Mesh(new THREE.CylinderGeometry(.095,.095,.05,12),
+    new THREE.MeshStandardMaterial({color:0x111111}));
+  stripe.position.set(side*.14,.35,.03);localLegs.add(stripe);
+  const boot=new THREE.Mesh(new THREE.BoxGeometry(.16,.09,.31),M(0x111820));
+  boot.position.set(side*.14,.07,-.075);boot.castShadow=true;localLegs.add(boot);
 }
-
+// --- Movement & Physics ---
 let last=performance.now();
-function update(dt){if(renderer.xr.isPresenting){
- const session=renderer.xr.getSession();
- if(session)for(const src of session.inputSources){if(!src.gamepad)continue;
-  const a=src.gamepad.axes;let x=0,y=0;
-  if(a.length>=4){x=a[2]||0;y=a[3]||0}else{x=a[0]||0;y=a[1]||0}
-  if(src.handedness==='left'&&Math.hypot(x,y)>.16){
-   const yaw=rig.rotation.y;
-   const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
-   const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
-   const dead=v=>Math.abs(v)<.14?0:Math.sign(v)*(Math.abs(v)-.14)/.86;
-   rig.position.addScaledVector(forward,-dead(y)*dt*3.4);
-   rig.position.addScaledVector(right,dead(x)*dt*3.4);
+function update(dt){
+  if(renderer.xr.isPresenting){
+    const session=renderer.xr.getSession();
+    if(session)for(const src of session.inputSources){
+      if(!src.gamepad)continue;
+      const a=src.gamepad.axes;let x=0,y=0;
+      if(a.length&gt;=4){x=a[2]||0;y=a[3]||0}
+      else{x=a[0]||0;y=a[1]||0}
+      if(src.handedness==='left'&&Math.hypot(x,y)&gt;.16){
+        const yaw=rig.rotation.y;
+        const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+        const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+        const dead=v=>Math.abs(v)&lt;.14?0:Math.sign(v)*(Math.abs(v)-.14)/.86;
+        rig.position.addScaledVector(forward,-dead(y)*dt*3.4);
+        rig.position.addScaledVector(right,dead(x)*dt*3.4);
+      }
+      if(src.handedness==='right'&&Math.abs(x)&gt;.35)rig.rotation.y-=x*dt*1.8;
+    }
   }
-  if(src.handedness==='right'&&Math.abs(x)>.35)rig.rotation.y-=x*dt*1.8;
- }
-}
-const headPos=new THREE.Vector3();camera.getWorldPosition(headPos);localLegs.position.set(headPos.x,0,headPos.z+.12);localLegs.rotation.y=rig.rotation.y;
-velocity.y-=9.8*dt;ball.position.addScaledVector(velocity,dt);if(ball.position.y<.22){ball.position.y=.22;if(velocity.y<-.7)velocity.y*=-.48;else velocity.y=0;velocity.x*=.985;velocity.z*=.985}velocity.x*=Math.pow(.994,dt*60);velocity.z*=Math.pow(.994,dt*60);ball.rotation.x+=velocity.z*dt*2.2;ball.rotation.z-=velocity.x*dt*2.2;
-if(Math.abs(ball.position.x)>20){ball.position.x=Math.sign(ball.position.x)*20;velocity.x*=-.65}
-if(ball.position.z< -45&&Math.abs(ball.position.x)<3.66&&ball.position.y<4.7){goals++;document.getElementById('score').innerHTML='GOALS&nbsp; '+goals;ball.position.set(0,.23,3);velocity.set(0,0,0)}else if(ball.position.z>14||ball.position.z< -48){ball.position.z=Math.max(-47,Math.min(13.5,ball.position.z));velocity.z*=-.6}
+  const headPos=new THREE.Vector3();camera.getWorldPosition(headPos);
+  localLegs.position.set(headPos.x,0,headPos.z+.12);localLegs.rotation.y=rig.rotation.y;
+  // Ball physics
+  velocity.y-=9.8*dt;ball.position.addScaledVector(velocity,dt);
+  if(ball.position.y&lt;.22){ball.position.y=.22;
+    if(velocity.y&lt;-.7)velocity.y*=-.48;else velocity.y=0;
+    velocity.x*=.985;velocity.z*=.985}
+  velocity.x*=Math.pow(.994,dt*60);velocity.z*=Math.pow(.994,dt*60);
+  ball.rotation.x+=velocity.z*dt*2.2;ball.rotation.z-=velocity.x*dt*2.2;
+  if(Math.abs(ball.position.x)&gt;33){ball.position.x=Math.sign(ball.position.x)*33;velocity.x*=-.65}
+  // Goal detection
+  if(ball.position.z&lt; -51&&Math.abs(ball.position.x)&lt;3.66&&ball.position.y&lt;2.44){
+    goals++;document.getElementById('score').innerHTML='GOALS&nbsp; '+goals;
+    ball.position.set(0,.23,3);velocity.set(0,0,0);
+  }else if(ball.position.z&gt;23||ball.position.z&lt;-55){
+    ball.position.z=Math.max(-54,Math.min(22,ball.position.z));velocity.z*=-.6}
 }
 renderer.setAnimationLoop(()=>{const now=performance.now(),dt=Math.min((now-last)/1000,.035);last=now;update(dt);renderer.render(scene,camera)});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+// --- Start Screen ---
 const status=document.getElementById('status');const enter=document.getElementById('enter');
-if(navigator.xr){navigator.xr.isSessionSupported('immersive-vr').then(ok=>{status.textContent=ok?'Quest VR is available — press ENTER TRAINING.':'VR is not available in this browser. Open the link in Meta Quest Browser.';enter.textContent=ok?'ENTER VR':'OPEN IN QUEST BROWSER'}).catch(()=>{status.textContent='Could not check VR support. Open in Meta Quest Browser.'})}else{status.textContent='This browser does not support WebXR. Open in Meta Quest Browser.';enter.textContent='OPEN IN QUEST BROWSER'}
-enter.onclick=async()=>{try{if(!navigator.xr)throw new Error('WebXR is not available. Open this page in Meta Quest Browser.');const ok=await navigator.xr.isSessionSupported('immersive-vr');if(!ok)throw new Error('Immersive VR is not supported here. Open the link in Meta Quest Browser.');status.textContent='Starting immersive VR…';const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor','hand-tracking']});await renderer.xr.setSession(session)}catch(e){status.textContent=e.message||'Could not start VR. Check Meta Quest Browser permissions and try again.'}};
-renderer.xr.addEventListener('sessionstart',()=>document.getElementById('start').style.display='none');renderer.xr.addEventListener('sessionend',()=>document.getElementById('start').style.display='flex');
-</script></body></html>
+if(navigator.xr){navigator.xr.isSessionSupported('immersive-vr').then(ok=>{
+  status.textContent=ok?'Quest VR is available — press ENTER TRAINING.':
+    'VR is not available in this browser. Open the link in Meta Quest Browser.';
+  enter.textContent=ok?'ENTER VR':'OPEN IN QUEST BROWSER'
+}).catch(()=>{status.textContent='Could not check VR support. Open in Meta Quest Browser.'})}
+else{status.textContent='This browser does not support WebXR. Open in Meta Quest Browser.';
+  enter.textContent='OPEN IN QUEST BROWSER'}
+enter.onclick=async()=>{try{
+  if(!navigator.xr)throw new Error('WebXR is not available. Open this page in Meta Quest Browser.');
+  const ok=await navigator.xr.isSessionSupported('immersive-vr');
+  if(!ok)throw new Error('Immersive VR is not supported here. Open the link in Meta Quest Browser.');
+  status.textContent='Starting immersive VR…';
+  const session=await navigator.xr.requestSession('immersive-vr',{
+    optionalFeatures:['local-floor','bounded-floor','hand-tracking']});
+  await renderer.xr.setSession(session)
+}catch(e){status.textContent=e.message||'Could not start VR. Check Meta Quest Browser permissions and try again.'}};
+renderer.xr.addEventListener('sessionstart',()=>document.getElementById('start').style.display='none');
+renderer.xr.addEventListener('sessionend',()=>document.getElementById('start').style.display='flex');
+&lt;/script&gt;&lt;/body&gt;&lt;/html&gt;
