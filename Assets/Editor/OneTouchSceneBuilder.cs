@@ -42,6 +42,8 @@ public static class OneTouchSceneBuilder
 
         var manager = new GameObject("MatchSystems");
         var scoreboard = manager.AddComponent<OneTouchScoreboard>();
+        var trainingMode = manager.AddComponent<OneTouchTrainingMode>();
+        trainingMode.Configure(ball.GetComponent<OneTouchBall>(), scoreboard);
 
         Camera head = CreatePlayerRig();
         var scoreObject = new GameObject("VR Score Display");
