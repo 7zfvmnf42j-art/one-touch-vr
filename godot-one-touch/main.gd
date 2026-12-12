@@ -280,6 +280,12 @@ func _update_avatar_attachment() -> void:
 	avatar_root.position = Vector3(head_local.x, head_local.y - 0.12, head_local.z)
 	var head_yaw := xr_camera.global_rotation.y
 	avatar_root.rotation.y = head_yaw
+	if left_controller and left_leg:
+		var left_foot_local := avatar_root.to_local(left_controller.global_position)
+		left_leg.position = left_foot_local + Vector3(0.0, 0.34, 0.0)
+	if right_controller and right_leg:
+		var right_foot_local := avatar_root.to_local(right_controller.global_position)
+		right_leg.position = right_foot_local + Vector3(0.0, 0.34, 0.0)
 
 func _build_ball() -> void:
 	ball = RigidBody3D.new()
