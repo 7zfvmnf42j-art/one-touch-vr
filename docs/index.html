@@ -436,6 +436,7 @@ function update(dt){
       lastFootWorld[i].copy(bootWorld);footWasTracked[i]=true;
       footKickCooldown[i]=Math.max(0,footKickCooldown[i]-dt);
     }
+  }
   // Ball physics
   velocity.y-=9.8*dt;ball.position.addScaledVector(velocity,dt);
   if(ball.position.y<.11){ball.position.y=.11;
