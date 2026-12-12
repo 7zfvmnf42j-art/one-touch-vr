@@ -242,6 +242,7 @@ func _handle_vr_controls(delta: float) -> void:
 		menu_open = not menu_open
 		vr_menu.visible = menu_open
 	menu_was_pressed = menu_pressed
+	_update_avatar_attachment()
 	var trigger_pressed := right_controller.is_button_pressed(&"trigger")
 	var stick := left_controller.get_vector2(&"primary")
 	if menu_open:
@@ -355,12 +356,12 @@ func _build_scoreboard() -> void:
 func _physics_process(_delta: float) -> void:
 	if ball == null:
 		return
-	_kick_from_controller(left_controller, previous_left)
-	_kick_from_controller(right_controller, previous_right)
-	if left_controller:
-		previous_left = left_controller.global_position
-	if right_controller:
-		previous_right = right_controller.global_position
+	_kick_from_foot(left_foot_visual, previous_left)
+	_kick_from_foot(right_foot_visual, previous_right)
+	if left_foot_visual:
+		previous_left = left_foot_visual.global_position
+	if right_foot_visual:
+		previous_right = right_foot_visual.global_position
 	if ball.position.y < -3.0:
 		_reset_ball()
 	if absf(ball.position.z) > FIELD_LENGTH / 2.0 - 0.65 and absf(ball.position.x) < 3.65 and ball.position.y < 2.5:
@@ -372,10 +373,10 @@ func _physics_process(_delta: float) -> void:
 func _process(delta: float) -> void:
 	_handle_vr_controls(delta)
 
-func _kick_from_controller(controller: XRController3D, previous: Vector3) -> void:
-	if controller == null or previous == Vector3.ZERO:
+func _kick_from_foot(foot: MeshInstance3D, previous: Vector3) -> void:
+	if foot == null or previous == Vector3.ZERO:
 		return
-	var current := controller.global_position
+	var current := foot.global_position
 	var velocity := (current - previous) / maxf(get_physics_process_delta_time(), 0.001)
 	var offset := ball.global_position - current
 	if offset.length() < 0.42 and velocity.length() > 1.1:
