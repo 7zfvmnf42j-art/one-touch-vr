@@ -39,7 +39,18 @@ jobs:
           use-dotnet: false
           include-templates: true
 
-      - name: Configure Android SDK for Godot
+      - name: Create Android debug signing key
+        run: |
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -v \
+            -keystore "$HOME/.android/debug.keystore" \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Configure Android SDK and signing for Godot
         run: |
           mkdir -p ~/.config/godot
           cat > ~/.config/godot/editor_settings-4.tres <<EOF
@@ -47,6 +58,9 @@ jobs:
           [resource]
           export/android/android_sdk_path = "$ANDROID_HOME"
           export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/debug_keystore = "$HOME/.android/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
           EOF
 
       - name: Import and validate project
@@ -74,10 +88,13 @@ jobs:
           mkdir -p godot-one-touch/build
           godot --headless --path godot-one-touch --export-debug "Android Quest" build/OneTouch-Quest3S.apk
 
-      - name: Verify APK
+      - name: Verify APK and Android signature
         run: |
-          test -s godot-one-touch/build/OneTouch-Quest3S.apk
-          file godot-one-touch/build/OneTouch-Quest3S.apk
+          APK="godot-one-touch/build/OneTouch-Quest3S.apk"
+          test -s "$APK"
+          file "$APK"
+          unzip -t "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$APK"
 
       - name: Publish public APK release
         uses: softprops/action-gh-release@v2
