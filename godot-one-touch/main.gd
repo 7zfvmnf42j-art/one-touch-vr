@@ -87,10 +87,10 @@ func _build_stands() -> void:
 	var stand_color := Color(0.10, 0.13, 0.19)
 	var seat_color := Color(0.78, 0.12, 0.10)
 	for side in [-1.0, 1.0]:
-		var stand := _box_body("SideStand", Vector3(2.2, 1.6, FIELD_LENGTH + 5.0), Vector3(side * 11.0, 0.72, 0.0), stand_color)
+		var stand := _box_body("SideStand", Vector3(2.8, 1.6, FIELD_LENGTH + 5.0), Vector3(side * 12.3, 0.72, 0.0), stand_color)
 		_add_box_visual(stand, Vector3(2.2, 1.6, FIELD_LENGTH + 5.0), stand_color)
 		for row in range(3):
-			var seats := _box_body("StandSeats", Vector3(2.0, 0.16, FIELD_LENGTH + 4.0), Vector3(side * (9.95 + row * 0.34), 1.48 + row * 0.20, 0.0), seat_color)
+			var seats := _box_body("StandSeats", Vector3(2.0, 0.16, FIELD_LENGTH + 4.0), Vector3(side * (11.25 + row * 0.34), 1.48 + row * 0.20, 0.0), seat_color)
 			_add_box_visual(seats, Vector3(2.0, 0.16, FIELD_LENGTH + 4.0), seat_color)
 	for end in [-1.0, 1.0]:
 		var end_stand := _box_body("EndStand", Vector3(FIELD_WIDTH + 5.0, 1.3, 1.8), Vector3(0.0, 0.60, end * 17.5), stand_color)
