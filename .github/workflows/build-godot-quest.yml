@@ -68,10 +68,16 @@ jobs:
         run: |
           test -f "$HOME/.local/share/godot/export_templates/4.6.2.stable/android_debug.apk"
           test -f "$HOME/.local/share/godot/export_templates/4.6.2.stable/android_release.apk"
+
       - name: Export Quest APK
         run: |
           mkdir -p godot-one-touch/build
-          godot --headless --path godot-one-touch --export-debug "Android Quest" godot-one-touch/build/OneTouch-Quest3S.apk
+          godot --headless --path godot-one-touch --export-debug "Android Quest" build/OneTouch-Quest3S.apk
+
+      - name: Verify APK
+        run: |
+          test -s godot-one-touch/build/OneTouch-Quest3S.apk
+          file godot-one-touch/build/OneTouch-Quest3S.apk
 
       - name: Upload Quest APK
         uses: actions/upload-artifact@v4
