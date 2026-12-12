@@ -8,8 +8,29 @@ jobs:
     name: Build Android APK
     runs-on: ubuntu-latest
     steps:
+      - name: Check Unity licence secrets
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          missing=0
+          for key in UNITY_LICENSE UNITY_EMAIL UNITY_PASSWORD; do
+            if [ -z "${!key}" ]; then
+              echo "::error title=Missing GitHub secret::$key is not configured."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Set the missing secrets in Settings > Secrets and variables > Actions."
+            echo "Follow https://game.ci/docs/github/activation/ for Unity Personal licence setup."
+            exit 1
+          fi
+
       - name: Check out project
         uses: actions/checkout@v4
+        with:
+          lfs: true
 
       - name: Build with Unity
         uses: game-ci/unity-builder@v4
