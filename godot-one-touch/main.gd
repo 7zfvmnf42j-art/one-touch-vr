@@ -30,6 +30,8 @@ var selected_item := 0
 var menu_was_pressed := false
 var trigger_was_pressed := false
 var last_move := Vector2.ZERO
+var gait_phase := 0.0
+var gait_amount := 0.0
 var menu_nav_cooldown := 0.0
 var shop_preview_torso: MeshInstance3D
 var equipped_item := 0
@@ -64,6 +66,7 @@ func _build_stadium() -> void:
 	_add_pitch_line(Vector3(-FIELD_WIDTH / 2.0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_add_pitch_line(Vector3(FIELD_WIDTH / 2.0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_add_pitch_line(Vector3(0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
+	_build_stands()
 	_build_goal(Vector3(0, 0, -FIELD_LENGTH / 2.0 + 0.65))
 	_build_goal(Vector3(0, 0, FIELD_LENGTH / 2.0 - 0.65))
 	var world_env := WorldEnvironment.new()
@@ -78,6 +81,20 @@ func _build_stadium() -> void:
 	sun.rotation_degrees = Vector3(-55, -25, 0)
 	sun.light_energy = 1.15
 	add_child(sun)
+
+func _build_stands() -> void:
+	# Low, solid spectator stands frame the pitch without blocking the field.
+	var stand_color := Color(0.10, 0.13, 0.19)
+	var seat_color := Color(0.78, 0.12, 0.10)
+	for side in [-1.0, 1.0]:
+		var stand := _box_body("SideStand", Vector3(2.2, 1.6, FIELD_LENGTH + 5.0), Vector3(side * 11.0, 0.72, 0.0), stand_color)
+		_add_box_visual(stand, Vector3(2.2, 1.6, FIELD_LENGTH + 5.0), stand_color)
+		for row in range(3):
+			var seats := _box_body("StandSeats", Vector3(2.0, 0.16, FIELD_LENGTH + 4.0), Vector3(side * (9.95 + row * 0.34), 1.48 + row * 0.20, 0.0), seat_color)
+			_add_box_visual(seats, Vector3(2.0, 0.16, FIELD_LENGTH + 4.0), seat_color)
+	for end in [-1.0, 1.0]:
+		var end_stand := _box_body("EndStand", Vector3(FIELD_WIDTH + 5.0, 1.3, 1.8), Vector3(0.0, 0.60, end * 17.5), stand_color)
+		_add_box_visual(end_stand, Vector3(FIELD_WIDTH + 5.0, 1.3, 1.8), stand_color)
 
 func _build_goal(center: Vector3) -> void:
 	var depth := 0.12
@@ -247,6 +264,7 @@ func _handle_vr_controls(delta: float) -> void:
 	var trigger_pressed := right_controller.is_button_pressed(&"trigger")
 	var stick := left_controller.get_vector2(&"primary")
 	if menu_open:
+		_animate_player_legs(Vector2.ZERO, delta)
 		menu_nav_cooldown = maxf(0.0, menu_nav_cooldown - delta)
 		if menu_nav_cooldown <= 0.0 and absf(stick.y) > 0.65:
 			selected_item = posmod(selected_item + (-1 if stick.y > 0.0 else 1), SHOP_ITEMS.size())
@@ -257,6 +275,7 @@ func _handle_vr_controls(delta: float) -> void:
 		trigger_was_pressed = trigger_pressed
 		return
 	trigger_was_pressed = trigger_pressed
+	_animate_player_legs(stick, delta)
 	var input_dir := Vector3(stick.x, 0.0, -stick.y)
 	if input_dir.length() > 1.0:
 		input_dir = input_dir.normalized()
@@ -275,8 +294,8 @@ func _handle_vr_controls(delta: float) -> void:
 func _update_avatar_attachment() -> void:
 	if avatar_root == null or xr_camera == null:
 		return
-	# Keep the rig rooted at floor level and follow the headset only in X/Z.
-	# This avoids moving the leg rig's origin up and down with head tracking.
+	# Keep the avatar attached to the tracked headset horizontally while its
+	# feet remain anchored to the XR origin's floor plane.
 	var head_local := xr_origin.to_local(xr_camera.global_position)
 	var head_height := clampf(head_local.y, 1.1, 2.1)
 	avatar_root.position = Vector3(head_local.x, 0.0, head_local.z)
@@ -286,30 +305,31 @@ func _update_avatar_attachment() -> void:
 	if avatar_torso:
 		avatar_torso.position = Vector3(0.0, head_height - 0.62, 0.0)
 
-	# Controller poses are converted into the avatar's local space. The
-	# virtual feet stay on the pitch and can lift, but never pass the waist/head.
-	var left_ankle := Vector3(-0.13, 0.08, 0.0)
-	var right_ankle := Vector3(0.13, 0.08, 0.0)
-	if left_controller:
-		left_ankle = _clamped_foot_target(left_controller.global_position, head_height, -0.13)
-	if right_controller:
-		right_ankle = _clamped_foot_target(right_controller.global_position, head_height, 0.13)
+func _animate_player_legs(stick: Vector2, delta: float) -> void:
+	if avatar_root == null:
+		return
+	var input_strength := clampf(stick.length(), 0.0, 1.0)
+	gait_amount = move_toward(gait_amount, input_strength, delta * 4.5)
+	if gait_amount > 0.02:
+		gait_phase = fposmod(gait_phase + delta * (5.5 + gait_amount * 3.0), TAU)
+	var head_height := clampf(xr_camera.position.y, 1.1, 2.1) if xr_camera else 1.65
 	var hip_height := maxf(0.35, head_height - 0.78)
+	var stride := 0.23 * gait_amount
+	var lift := 0.10 * gait_amount
+	var left_swing := sin(gait_phase) * stride
+	var right_swing := sin(gait_phase + PI) * stride
+	var left_lift := maxf(0.0, cos(gait_phase)) * lift
+	var right_lift := maxf(0.0, cos(gait_phase + PI)) * lift
 	var left_hip := Vector3(-0.13, hip_height, 0.0)
 	var right_hip := Vector3(0.13, hip_height, 0.0)
+	var left_ankle := Vector3(-0.13, 0.08 + left_lift, -left_swing)
+	var right_ankle := Vector3(0.13, 0.08 + right_lift, -right_swing)
 	_update_leg_segment(left_leg, left_hip, left_ankle)
 	_update_leg_segment(right_leg, right_hip, right_ankle)
 	if left_foot_visual:
 		left_foot_visual.position = left_ankle + Vector3(0.0, -0.04, -0.08)
 	if right_foot_visual:
 		right_foot_visual.position = right_ankle + Vector3(0.0, -0.04, -0.08)
-
-func _clamped_foot_target(controller_world: Vector3, head_height: float, side_x: float) -> Vector3:
-	var target := avatar_root.to_local(controller_world)
-	target.x = clampf(target.x, side_x - 0.34, side_x + 0.34)
-	target.y = clampf(target.y, 0.06, maxf(0.12, head_height - 0.62))
-	target.z = clampf(target.z, -0.50, 0.50)
-	return target
 
 func _update_leg_segment(leg: MeshInstance3D, hip: Vector3, ankle: Vector3) -> void:
 	if leg == null:
