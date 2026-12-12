@@ -4,7 +4,7 @@ const FIELD_LENGTH := 30.0
 const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.22, 5.0)
 const MOVE_SPEED := 2.8
-const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband"]
+const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "TEAM AI CREATOR"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -37,6 +37,10 @@ var has_previous_player_position := false
 var menu_nav_cooldown := 0.0
 var shop_preview_torso: MeshInstance3D
 var equipped_item := 0
+var creator_open := false
+var creator_selected := 0
+var creator_status := "AI connection not configured yet"
+const CREATOR_TYPES := ["KIT DESIGNER", "CLUB BADGE DESIGNER", "STADIUM BUILDER"]
 
 func _ready() -> void:
 	_setup_xr()
@@ -210,11 +214,18 @@ func _build_vr_menu() -> void:
 func _update_menu_text() -> void:
 	if menu_label == null:
 		return
+	if creator_open:
+		var creator_list := ""
+		for i in range(CREATOR_TYPES.size()):
+			var prefix := "▶ " if i == creator_selected else "   "
+			creator_list += prefix + CREATOR_TYPES[i] + "\n"
+		menu_label.text = "ONE TOUCH VR  |  TEAM AI CREATOR\n\nCreate designs for your own team.\nTeam ownership will be required.\n\n%s\n\nSTATUS: %s\n\nAI generation will activate\nafter the secure AI service is connected.\nLEFT STICK: browse\nMENU BUTTON: back / close" % [creator_list, creator_status]
+		return
 	var catalogue := ""
 	for i in range(SHOP_ITEMS.size()):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH VR  |  PLAYER + SHOP\nSelected: %s%s\n\nALL ITEMS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: equip\nMENU BUTTON: close / open" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH VR  |  PLAYER + SHOP\nSelected: %s%s\n\nALL ITEMS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select / equip\nMENU BUTTON: close / open" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -271,11 +282,22 @@ func _handle_vr_controls(delta: float) -> void:
 	if menu_open:
 		menu_nav_cooldown = maxf(0.0, menu_nav_cooldown - delta)
 		if menu_nav_cooldown <= 0.0 and absf(stick.y) > 0.65:
-			selected_item = posmod(selected_item + (-1 if stick.y > 0.0 else 1), SHOP_ITEMS.size())
+			if creator_open:
+				creator_selected = posmod(creator_selected + (-1 if stick.y > 0.0 else 1), CREATOR_TYPES.size())
+			else:
+				selected_item = posmod(selected_item + (-1 if stick.y > 0.0 else 1), SHOP_ITEMS.size())
 			menu_nav_cooldown = 0.22
 			_update_menu_text()
 		if trigger_pressed and not trigger_was_pressed:
-			_apply_selected_item()
+			if creator_open:
+				creator_status = "AI service connection required"
+				_update_menu_text()
+			elif selected_item == SHOP_ITEMS.size() - 1:
+				creator_open = true
+				creator_selected = 0
+				_update_menu_text()
+			else:
+				_apply_selected_item()
 		trigger_was_pressed = trigger_pressed
 		return
 	trigger_was_pressed = trigger_pressed
