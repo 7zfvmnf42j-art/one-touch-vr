@@ -41,7 +41,7 @@ public static class OneTouchSceneBuilder
         ball.AddComponent<OneTouchBall>();
 
         var manager = new GameObject("MatchSystems");
-        var scoreboard = manager.AddComponent<OneTouchScoreboard>();
+        var scoreboard = manager.AddComponent<OneTouchScoreboard>();\n        var matchAudio = manager.AddComponent<OneTouchAudio>();\n        matchAudio.Configure(ball.GetComponent<OneTouchBall>());
         var trainingMode = manager.AddComponent<OneTouchTrainingMode>();
         trainingMode.Configure(ball.GetComponent<OneTouchBall>(), scoreboard);
 
