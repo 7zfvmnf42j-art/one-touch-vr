@@ -21,6 +21,8 @@ var avatar_torso: MeshInstance3D
 var avatar_head: MeshInstance3D
 var left_leg: MeshInstance3D
 var right_leg: MeshInstance3D
+var left_foot_visual: MeshInstance3D
+var right_foot_visual: MeshInstance3D
 var vr_menu: Node3D
 var menu_label: Label3D
 var menu_open := false
@@ -112,15 +114,8 @@ func _make_controller(parent: Node3D, node_name: String, hand: StringName, tint:
 	controller.tracker = hand
 	controller.pose = &"default_pose"
 	parent.add_child(controller)
-	var boot := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.28, 0.16, 0.42)
-	boot.mesh = mesh
-	boot.position = Vector3(0, -0.08, -0.12)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = tint
-	boot.material_override = mat
-	controller.add_child(boot)
+	# Controllers are tracking inputs only. The visible boots are placed on the
+	# avatar's clamped virtual feet, never on the hand-tracked controller nodes.
 	return controller
 
 func _build_avatar() -> void:
@@ -135,6 +130,10 @@ func _build_avatar() -> void:
 	avatar_root.add_child(left_leg)
 	right_leg = _capsule_visual(Vector3(0.13, -1.02, 0.0), Vector3(0.15, 0.66, 0.15), Color(0.12, 0.12, 0.16))
 	avatar_root.add_child(right_leg)
+	left_foot_visual = _box_visual_node(Vector3(0.17, 0.10, 0.30), Vector3(-0.13, -1.38, -0.08), Color(0.04, 0.04, 0.05))
+	avatar_root.add_child(left_foot_visual)
+	right_foot_visual = _box_visual_node(Vector3(0.17, 0.10, 0.30), Vector3(0.13, -1.38, -0.08), Color(0.04, 0.04, 0.05))
+	avatar_root.add_child(right_foot_visual)
 
 func _capsule_visual(at: Vector3, dimensions: Vector3, tint: Color) -> MeshInstance3D:
 	var visual := MeshInstance3D.new()
@@ -229,12 +228,10 @@ func _apply_selected_item() -> void:
 		var preview_mat := shop_preview_torso.material_override as StandardMaterial3D
 		preview_mat.albedo_color = kit_colors[equipped_item]
 	if equipped_item >= 3 and equipped_item <= 5:
-		for controller in [left_controller, right_controller]:
-			if controller and controller.get_child_count() > 0:
-				var boot := controller.get_child(0) as MeshInstance3D
-				if boot:
-					var boot_mat := boot.material_override as StandardMaterial3D
-					boot_mat.albedo_color = kit_colors[equipped_item]
+		for foot in [left_foot_visual, right_foot_visual]:
+			if foot:
+				var boot_mat := foot.material_override as StandardMaterial3D
+				boot_mat.albedo_color = kit_colors[equipped_item]
 	_update_menu_text()
 
 func _handle_vr_controls(delta: float) -> void:
@@ -280,12 +277,42 @@ func _update_avatar_attachment() -> void:
 	avatar_root.position = Vector3(head_local.x, head_local.y - 0.12, head_local.z)
 	var head_yaw := xr_camera.global_rotation.y
 	avatar_root.rotation.y = head_yaw
-	if left_controller and left_leg:
-		var left_foot_local := avatar_root.to_local(left_controller.global_position)
-		left_leg.position = left_foot_local + Vector3(0.0, 0.34, 0.0)
-	if right_controller and right_leg:
-		var right_foot_local := avatar_root.to_local(right_controller.global_position)
-		right_leg.position = right_foot_local + Vector3(0.0, 0.34, 0.0)
+	# The Quest controllers are physically in the player's hands. Convert their
+	# movement into virtual feet, but clamp reach so a raised hand can never
+	# pull a leg above the player's waist/head or stretch it off the body.
+	var floor_y := -avatar_root.position.y
+	var left_ankle := Vector3(-0.13, floor_y + 0.10, 0.0)
+	var right_ankle := Vector3(0.13, floor_y + 0.10, 0.0)
+	if left_controller:
+		left_ankle = _clamped_foot_target(left_controller.global_position, floor_y, -0.13)
+	if right_controller:
+		right_ankle = _clamped_foot_target(right_controller.global_position, floor_y, 0.13)
+	var left_hip := Vector3(-0.13, floor_y + 0.82, 0.0)
+	var right_hip := Vector3(0.13, floor_y + 0.82, 0.0)
+	_update_leg_segment(left_leg, left_hip, left_ankle)
+	_update_leg_segment(right_leg, right_hip, right_ankle)
+	if left_foot_visual:
+		left_foot_visual.position = left_ankle + Vector3(0.0, -0.04, -0.08)
+	if right_foot_visual:
+		right_foot_visual.position = right_ankle + Vector3(0.0, -0.04, -0.08)
+
+func _clamped_foot_target(controller_world: Vector3, floor_y: float, side_x: float) -> Vector3:
+	var target := avatar_root.to_local(controller_world)
+	target.x = clampf(target.x, side_x - 0.36, side_x + 0.36)
+	target.y = clampf(target.y, floor_y + 0.08, floor_y + 0.62)
+	target.z = clampf(target.z, -0.48, 0.48)
+	return target
+
+func _update_leg_segment(leg: MeshInstance3D, hip: Vector3, ankle: Vector3) -> void:
+	if leg == null:
+		return
+	var direction := ankle - hip
+	var length := maxf(direction.length(), 0.18)
+	var capsule := leg.mesh as CapsuleMesh
+	if capsule:
+		capsule.height = length + capsule.radius * 2.0
+	leg.position = (hip + ankle) * 0.5
+	leg.quaternion = Quaternion(Vector3.UP, direction.normalized())
 
 func _build_ball() -> void:
 	ball = RigidBody3D.new()
