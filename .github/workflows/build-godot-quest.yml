@@ -70,13 +70,13 @@ jobs:
           test -f "$HOME/.local/share/godot/export_templates/4.6.2.stable/android_release.apk"
       - name: Export Quest APK
         run: |
-          mkdir -p build
-          godot --headless --path godot-one-touch --export-debug "Android Quest" build/OneTouch-Quest3S.apk
+          mkdir -p godot-one-touch/build
+          godot --headless --path godot-one-touch --export-debug "Android Quest" godot-one-touch/build/OneTouch-Quest3S.apk
 
       - name: Upload Quest APK
         uses: actions/upload-artifact@v4
         with:
           name: One-Touch-Quest3S-APK
-          path: build/OneTouch-Quest3S.apk
+          path: godot-one-touch/build/OneTouch-Quest3S.apk
           if-no-files-found: error
           retention-days: 14
