@@ -3,6 +3,8 @@ extends Node3D
 const FIELD_LENGTH := 30.0
 const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.22, 5.0)
+const MOVE_SPEED := 2.8
+const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -12,6 +14,20 @@ var previous_right := Vector3.ZERO
 var score := 0
 var score_label: Label3D
 var xr_active := false
+var xr_origin: XROrigin3D
+var xr_camera: XRCamera3D
+var avatar_root: Node3D
+var avatar_torso: MeshInstance3D
+var avatar_head: MeshInstance3D
+var left_leg: MeshInstance3D
+var right_leg: MeshInstance3D
+var vr_menu: Node3D
+var menu_label: Label3D
+var menu_open := false
+var selected_item := 0
+var menu_was_pressed := false
+var trigger_was_pressed := false
+var last_move := Vector2.ZERO
 
 func _ready() -> void:
 	_setup_xr()
@@ -19,10 +35,11 @@ func _ready() -> void:
 	_build_player_rig()
 	_build_ball()
 	_build_scoreboard()
+	_build_vr_menu()
 
 func _setup_xr() -> void:
 	var xr := XRServer.find_interface("OpenXR")
-	if xr and xr.is_initialized() == false:
+	if xr and not xr.is_initialized():
 		xr_active = xr.initialize()
 		if xr_active:
 			get_viewport().use_xr = true
@@ -67,24 +84,23 @@ func _build_goal(center: Vector3) -> void:
 		_add_box_visual(post, Vector3(depth, post_height, depth), frame_color)
 	var bar := _box_body("Crossbar", Vector3(width + depth, depth, depth), center + Vector3(0, post_height, 0), frame_color)
 	_add_box_visual(bar, Vector3(width + depth, depth, depth), frame_color)
-	var back := _box_body("GoalBackStop", Vector3(width, post_height, 0.12), center + Vector3(0, post_height / 2.0, -1.5 if center.z < 0 else 1.5), Color(0.8, 0.85, 0.8, 0.25))
-	_add_box_visual(back, Vector3(width, post_height, 0.12), Color(0.8, 0.85, 0.8, 0.25))
 
 func _build_player_rig() -> void:
-	var origin := XROrigin3D.new()
-	origin.name = "XROrigin3D"
-	origin.position = Vector3(0, 0, 9)
-	add_child(origin)
-	var camera := XRCamera3D.new()
-	camera.name = "XRCamera3D"
-	origin.add_child(camera)
-	left_controller = _make_controller(origin, "LeftFootController", &"left_hand", Color(0.15, 0.35, 0.95))
-	right_controller = _make_controller(origin, "RightFootController", &"right_hand", Color(0.95, 0.22, 0.12))
+	xr_origin = XROrigin3D.new()
+	xr_origin.name = "XROrigin3D"
+	xr_origin.position = Vector3(0, 0, 9)
+	add_child(xr_origin)
+	xr_camera = XRCamera3D.new()
+	xr_camera.name = "XRCamera3D"
+	xr_origin.add_child(xr_camera)
+	left_controller = _make_controller(xr_origin, "LeftFootController", &"left_hand", Color(0.15, 0.35, 0.95))
+	right_controller = _make_controller(xr_origin, "RightFootController", &"right_hand", Color(0.95, 0.22, 0.12))
+	_build_avatar()
 	if not xr_active:
 		var preview_camera := Camera3D.new()
 		preview_camera.position = Vector3(0, 2.0, 13)
 		preview_camera.rotation_degrees = Vector3(-8, 0, 0)
-		origin.add_child(preview_camera)
+		xr_origin.add_child(preview_camera)
 		preview_camera.current = true
 
 func _make_controller(parent: Node3D, node_name: String, hand: StringName, tint: Color) -> XRController3D:
@@ -103,6 +119,116 @@ func _make_controller(parent: Node3D, node_name: String, hand: StringName, tint:
 	boot.material_override = mat
 	controller.add_child(boot)
 	return controller
+
+func _build_avatar() -> void:
+	avatar_root = Node3D.new()
+	avatar_root.name = "TrackedPlayerBody"
+	xr_origin.add_child(avatar_root)
+	avatar_torso = _capsule_visual(Vector3(0.0, -0.42, 0.0), Vector3(0.42, 0.72, 0.42), Color(0.08, 0.22, 0.78))
+	avatar_root.add_child(avatar_torso)
+	avatar_head = _sphere_visual(Vector3(0.0, 0.08, 0.0), 0.16, Color(0.72, 0.52, 0.38))
+	avatar_root.add_child(avatar_head)
+	left_leg = _capsule_visual(Vector3(-0.13, -1.02, 0.0), Vector3(0.15, 0.66, 0.15), Color(0.12, 0.12, 0.16))
+	avatar_root.add_child(left_leg)
+	right_leg = _capsule_visual(Vector3(0.13, -1.02, 0.0), Vector3(0.15, 0.66, 0.15), Color(0.12, 0.12, 0.16))
+	avatar_root.add_child(right_leg)
+
+func _capsule_visual(at: Vector3, dimensions: Vector3, tint: Color) -> MeshInstance3D:
+	var visual := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = dimensions.x * 0.5
+	mesh.height = dimensions.y
+	visual.mesh = mesh
+	visual.position = at
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	visual.material_override = mat
+	return visual
+
+func _sphere_visual(at: Vector3, radius: float, tint: Color) -> MeshInstance3D:
+	var visual := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	visual.mesh = mesh
+	visual.position = at
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	visual.material_override = mat
+	return visual
+
+func _build_vr_menu() -> void:
+	vr_menu = Node3D.new()
+	vr_menu.name = "InGameVRMenu"
+	xr_camera.add_child(vr_menu)
+	vr_menu.position = Vector3(0, -0.08, -1.55)
+	var panel := MeshInstance3D.new()
+	var panel_mesh := BoxMesh.new()
+	panel_mesh.size = Vector3(1.25, 0.95, 0.035)
+	panel.mesh = panel_mesh
+	var panel_mat := StandardMaterial3D.new()
+	panel_mat.albedo_color = Color(0.025, 0.045, 0.08, 0.96)
+	panel_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	panel_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	panel.material_override = panel_mat
+	vr_menu.add_child(panel)
+	menu_label = Label3D.new()
+	menu_label.position = Vector3(-0.56, 0.36, -0.025)
+	menu_label.font_size = 30
+	menu_label.pixel_size = 0.0018
+	menu_label.modulate = Color(0.95, 0.97, 1.0)
+	menu_label.text = "ONE TOUCH VR\nPLAYER  |  SHOP\n\nPLAYER PREVIEW\nBlue home kit\n\nSHOP ITEMS"
+	vr_menu.add_child(menu_label)
+	_update_menu_text()
+	vr_menu.visible = false
+
+func _update_menu_text() -> void:
+	if menu_label == null:
+		return
+	var catalogue := ""
+	for i in range(SHOP_ITEMS.size()):
+		var prefix := "▶ " if i == selected_item else "   "
+		catalogue += prefix + SHOP_ITEMS[i] + "\n"
+	menu_label.text = "ONE TOUCH VR  •  PLAYER / SHOP\n\nPLAYER MODEL PREVIEW\nSelected: %s\n\nSHOP CATALOGUE\n%s\nOPTIONS: close  |  TRIGGER: next item" % [SHOP_ITEMS[selected_item], catalogue]
+
+func _handle_vr_controls(delta: float) -> void:
+	if not xr_active or left_controller == null or right_controller == null:
+		return
+	var menu_pressed := right_controller.is_button_pressed(&"menu")
+	if menu_pressed and not menu_was_pressed:
+		menu_open = not menu_open
+		vr_menu.visible = menu_open
+	menu_was_pressed = menu_pressed
+	var trigger_pressed := right_controller.is_button_pressed(&"trigger")
+	if menu_open and trigger_pressed and not trigger_was_pressed:
+		selected_item = (selected_item + 1) % SHOP_ITEMS.size()
+		_update_menu_text()
+	trigger_was_pressed = trigger_pressed
+	if menu_open:
+		return
+	var stick := left_controller.get_vector2(&"primary")
+	var input_dir := Vector3(stick.x, 0.0, -stick.y)
+	if input_dir.length() > 1.0:
+		input_dir = input_dir.normalized()
+	var head_basis := xr_camera.global_transform.basis
+	var forward := -head_basis.z
+	forward.y = 0.0
+	forward = forward.normalized()
+	var right := head_basis.x
+	right.y = 0.0
+	right = right.normalized()
+	var move_dir := right * input_dir.x + forward * input_dir.z
+	if move_dir.length() > 0.01:
+		xr_origin.global_position += move_dir.normalized() * MOVE_SPEED * delta
+	_update_avatar_attachment()
+
+func _update_avatar_attachment() -> void:
+	if avatar_root == null or xr_camera == null:
+		return
+	var head_local := xr_origin.to_local(xr_camera.global_position)
+	avatar_root.position = Vector3(head_local.x, head_local.y - 0.12, head_local.z)
+	var head_yaw := xr_camera.global_rotation.y
+	avatar_root.rotation.y = head_yaw
 
 func _build_ball() -> void:
 	ball = RigidBody3D.new()
@@ -135,7 +261,7 @@ func _build_ball() -> void:
 
 func _build_scoreboard() -> void:
 	score_label = Label3D.new()
-	score_label.text = "ONE TOUCH  |  TRAINING\nGOALS: 0\nMove your controllers to kick"
+	score_label.text = "ONE TOUCH  |  TRAINING\nGOALS: 0\nLeft stick: move  |  Options: menu"
 	score_label.position = Vector3(0, 3.2, 6.5)
 	score_label.font_size = 48
 	score_label.pixel_size = 0.003
@@ -159,6 +285,9 @@ func _physics_process(_delta: float) -> void:
 			score_label.text = "ONE TOUCH  |  TRAINING\nGOALS: %d\nNice finish!" % score
 			_reset_ball()
 
+func _process(delta: float) -> void:
+	_handle_vr_controls(delta)
+
 func _kick_from_controller(controller: XRController3D, previous: Vector3) -> void:
 	if controller == null or previous == Vector3.ZERO:
 		return
@@ -166,8 +295,7 @@ func _kick_from_controller(controller: XRController3D, previous: Vector3) -> voi
 	var velocity := (current - previous) / maxf(get_physics_process_delta_time(), 0.001)
 	var offset := ball.global_position - current
 	if offset.length() < 0.42 and velocity.length() > 1.1:
-		var direction := velocity.normalized()
-		var impulse := direction * clampf(velocity.length() * 0.32, 1.0, 6.5)
+		var impulse := velocity.normalized() * clampf(velocity.length() * 0.32, 1.0, 6.5)
 		impulse.y = maxf(impulse.y, 0.35)
 		ball.apply_central_impulse(impulse)
 
@@ -176,7 +304,7 @@ func _reset_ball() -> void:
 	ball.linear_velocity = Vector3.ZERO
 	ball.angular_velocity = Vector3.ZERO
 
-func _box_body(node_name: String, size: Vector3, at: Vector3, tint: Color) -> StaticBody3D:
+func _box_body(node_name: String, size: Vector3, at: Vector3, _tint: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = node_name
 	body.position = at
