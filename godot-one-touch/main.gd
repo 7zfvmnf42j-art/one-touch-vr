@@ -91,6 +91,7 @@ func _make_controller(parent: Node3D, node_name: String, hand: StringName, tint:
 	var controller := XRController3D.new()
 	controller.name = node_name
 	controller.tracker = hand
+	controller.pose = &"default_pose"
 	parent.add_child(controller)
 	var boot := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
