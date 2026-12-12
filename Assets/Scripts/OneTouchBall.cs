@@ -8,13 +8,13 @@ public class OneTouchBall : MonoBehaviour
     [SerializeField] private float spinDamping = 0.985f;
     [SerializeField] private float groundRollDamping = 0.995f;
 
-    private Rigidbody body;
+    private Rigidbody body;\n    private OneTouchAudio matchAudio;
 
     public Rigidbody Body => body;
 
     private void Awake()
     {
-        body = GetComponent<Rigidbody>();
+        body = GetComponent<Rigidbody>();\n        matchAudio = FindFirstObjectByType<OneTouchAudio>();
         body.mass = 0.43f;
         body.interpolation = RigidbodyInterpolation.Interpolate;
         body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
