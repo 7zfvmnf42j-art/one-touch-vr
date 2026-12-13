@@ -5,9 +5,14 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "START TRAINING"]
+const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Classic Match Ball", "Neon Volt Ball", "Gold Pro Ball", "Street Black Ball", "Red Boots", "Gold Boots", "Stadium: Day", "Stadium: Night", "Stadium: Sunset", "MODE: Free Training", "MODE: 60s Shootout", "MODE: Keeper Practice", "MODE: Reset Match", "START 3-MINUTE MATCH"]
 
 var ball: RigidBody3D
+var ball_visual: MeshInstance3D
+var pitch_material: StandardMaterial3D
+var stand_materials: Array[StandardMaterial3D] = []
+var stadium_environment: Environment
+var stadium_sun: DirectionalLight3D
 var left_controller: XRController3D
 var right_controller: XRController3D
 var previous_left := Vector3.ZERO
@@ -15,8 +20,21 @@ var previous_right := Vector3.ZERO
 var left_kick_cooldown := 0.0
 var right_kick_cooldown := 0.0
 var score := 0
+var opponent_score := 0
+var match_active := true
+var goal_cooldown := 0.0
+var opponent_kick_cooldown := 0.0
+var previous_ball_position := BALL_START
 var match_time := 180.0
+var game_mode := 0
+var shots_taken := 0
+var shots_on_target := 0
+var saves_made := 0
 var goalkeeper: AnimatableBody3D
+var opponent: CharacterBody3D
+
+
+
 var score_label: Label3D
 var xr_active := false
 var xr_origin: XROrigin3D
@@ -53,6 +71,7 @@ func _ready() -> void:
 	_build_player_rig()
 	_build_ball()
 	_build_goalkeeper()
+	_build_opponent()
 	_build_scoreboard()
 	_build_vr_menu()
 	# Force the avatar, starting kit and menu into their initial spawned state.
@@ -89,11 +108,26 @@ func _build_stadium() -> void:
 	_add_pitch_line(Vector3(-FIELD_WIDTH / 2.0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_add_pitch_line(Vector3(FIELD_WIDTH / 2.0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_add_pitch_line(Vector3(0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
+	# Penalty areas and six-yard boxes at both ends.
+	for goal_direction in [-1.0, 1.0]:
+		_add_pitch_line(Vector3(0.0, 0.0, goal_direction * 10.5), Vector3(10.0, 0.025, 0.045))
+		for side in [-1.0, 1.0]:
+			_add_pitch_line(Vector3(side * 5.0, 0.0, goal_direction * 12.75), Vector3(0.045, 0.025, 4.5))
+		_add_pitch_line(Vector3(0.0, 0.0, goal_direction * 13.1), Vector3(5.0, 0.025, 0.045))
+		for side in [-1.0, 1.0]:
+			_add_pitch_line(Vector3(side * 2.5, 0.0, goal_direction * 14.0), Vector3(0.045, 0.025, 2.0))
+		_add_pitch_line(Vector3(0.0, 0.0, goal_direction * 15.0), Vector3(5.0, 0.025, 0.045))
+	# A segmented centre circle keeps the marking lightweight on Quest.
+	for segment in range(24):
+		var angle := TAU * float(segment) / 24.0
+		var circle_position := Vector3(cos(angle) * 2.0, 0.02, sin(angle) * 2.0)
+		_add_rotated_pitch_line(circle_position, Vector3(0.045, 0.025, 0.55), -angle)
 	_build_stands()
 	_build_goal(Vector3(0, 0, -FIELD_LENGTH / 2.0 + 0.65))
 	_build_goal(Vector3(0, 0, FIELD_LENGTH / 2.0 - 0.65))
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
+	stadium_environment = env
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.72, 0.78, 0.85)
@@ -101,6 +135,7 @@ func _build_stadium() -> void:
 	world_env.environment = env
 	add_child(world_env)
 	var sun := DirectionalLight3D.new()
+	stadium_sun = sun
 	sun.rotation_degrees = Vector3(-55, -25, 0)
 	sun.light_energy = 1.15
 	add_child(sun)
@@ -253,10 +288,13 @@ func _update_menu_text() -> void:
 		menu_label.text = "ONE TOUCH VR  |  TEAM AI CREATOR\n\nCreate designs for your own team.\nTeam ownership will be required.\n\n%s\n\nSTATUS: %s\n\nAI generation will activate\nafter the secure AI service is connected.\nLEFT STICK: browse\nMENU BUTTON: back / close" % [creator_list, creator_status]
 		return
 	var catalogue := ""
-	for i in range(SHOP_ITEMS.size()):
+	var visible_count := 6
+	var first_visible := clampi(selected_item - 2, 0, maxi(0, SHOP_ITEMS.size() - visible_count))
+	var last_visible := mini(SHOP_ITEMS.size(), first_visible + visible_count)
+	for i in range(first_visible, last_visible):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH VR  |  PLAYER + SHOP\nSelected: %s%s\n\nALL ITEMS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select / equip\nMENU BUTTON: close / open" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH VR  |  PLAYER + SHOP\nSelected: %s%s\n\nITEMS %d-%d OF %d\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select / equip\nMENU BUTTON: close / open" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", first_visible + 1, last_visible, SHOP_ITEMS.size(), catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -283,19 +321,122 @@ func _box_visual_node(size: Vector3, at: Vector3, tint: Color) -> MeshInstance3D
 	return visual
 
 func _apply_selected_item() -> void:
+	if selected_item == 16:
+		game_mode = 0
+		match_active = true
+		match_time = 0.0
+		score = 0
+		opponent_score = 0
+		_reset_ball()
+		_update_scoreboard_text()
+		_update_menu_text()
+		return
+	if selected_item == 17:
+		game_mode = 1
+		match_active = true
+		match_time = 60.0
+		score = 0
+		opponent_score = 0
+		shots_taken = 0
+		shots_on_target = 0
+		_reset_ball()
+		_update_scoreboard_text()
+		_update_menu_text()
+		return
+	if selected_item == 18:
+		game_mode = 2
+		match_active = true
+		match_time = 0.0
+		score = 0
+		opponent_score = 0
+		saves_made = 0
+		_reset_ball()
+		_update_scoreboard_text()
+		_update_menu_text()
+		return
+	if selected_item == 19:
+		game_mode = 0
+		match_active = true
+		match_time = 0.0
+		score = 0
+		shots_taken = 0
+		shots_on_target = 0
+		saves_made = 0
+		_reset_ball()
+		_update_scoreboard_text()
+		_update_menu_text()
+		return
+	if selected_item == 20:
+		game_mode = 3
+		match_active = true
+		match_time = 180.0
+		score = 0
+		opponent_score = 0
+		shots_taken = 0
+		shots_on_target = 0
+		saves_made = 0
+		_reset_ball()
+		_update_scoreboard_text()
+		_update_menu_text()
+		return
 	equipped_item = selected_item
 	var kit_colors := [Color(0.08, 0.22, 0.78), Color(0.05, 0.22, 0.9), Color(0.8, 0.06, 0.08), Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.88), Color(0.08, 0.3, 0.82), Color(0.08, 0.22, 0.78)]
-	if avatar_torso:
-		var body_mat := avatar_torso.material_override as StandardMaterial3D
-		body_mat.albedo_color = kit_colors[equipped_item]
-	if shop_preview_torso:
-		var preview_mat := shop_preview_torso.material_override as StandardMaterial3D
-		preview_mat.albedo_color = kit_colors[equipped_item]
-	for foot in [left_foot_visual, right_foot_visual]:
-		if foot:
-			var boot_mat := foot.material_override as StandardMaterial3D
-			boot_mat.albedo_color = kit_colors[equipped_item] if equipped_item >= 3 and equipped_item <= 5 else Color(0.04, 0.04, 0.05)
+	var boot_colors := [Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05)]
+	if equipped_item <= 6:
+		if avatar_torso:
+			var body_mat := avatar_torso.material_override as StandardMaterial3D
+			body_mat.albedo_color = kit_colors[equipped_item]
+		if shop_preview_torso:
+			var preview_mat := shop_preview_torso.material_override as StandardMaterial3D
+			preview_mat.albedo_color = kit_colors[equipped_item]
+		for foot in [left_foot_visual, right_foot_visual]:
+			if foot:
+				var boot_mat := foot.material_override as StandardMaterial3D
+				boot_mat.albedo_color = Color(0.04, 0.04, 0.05)
+	elif equipped_item >= 7 and equipped_item <= 10:
+		_apply_ball_skin(equipped_item - 7)
+	elif equipped_item == 11 or equipped_item == 12:
+		var boot_tint := Color(0.88, 0.08, 0.12) if equipped_item == 11 else Color(0.95, 0.68, 0.08)
+		for foot in [left_foot_visual, right_foot_visual]:
+			if foot:
+				var boot_mat := foot.material_override as StandardMaterial3D
+				boot_mat.albedo_color = boot_tint
+	elif equipped_item >= 13 and equipped_item <= 15:
+		_apply_stadium_theme(equipped_item - 13)
 	_update_menu_text()
+
+
+func _apply_stadium_theme(theme_index: int) -> void:
+	var pitch_colors := [Color(0.08, 0.34, 0.13), Color(0.025, 0.12, 0.075), Color(0.22, 0.20, 0.12)]
+	var stand_colors := [Color(0.82, 0.10, 0.12), Color(0.10, 0.22, 0.62), Color(0.88, 0.43, 0.08)]
+	var sky_colors := [Color(0.40, 0.62, 0.86), Color(0.012, 0.025, 0.075), Color(0.78, 0.31, 0.12)]
+	if pitch_material:
+		pitch_material.albedo_color = pitch_colors[clampi(theme_index, 0, 2)]
+	for mat in stand_materials:
+		if mat:
+			mat.albedo_color = stand_colors[clampi(theme_index, 0, 2)]
+	if stadium_environment:
+		stadium_environment.background_mode = Environment.BG_COLOR
+		stadium_environment.background_color = sky_colors[clampi(theme_index, 0, 2)]
+		stadium_environment.ambient_light_color = Color(0.68, 0.73, 0.82) if theme_index == 0 else (Color(0.20, 0.28, 0.48) if theme_index == 1 else Color(0.92, 0.58, 0.36))
+	if stadium_sun:
+		stadium_sun.light_energy = [1.15, 0.48, 0.82][clampi(theme_index, 0, 2)]
+
+
+func _apply_ball_skin(skin_index: int) -> void:
+	if ball_visual == null:
+		return
+	var mat := ball_visual.material_override as StandardMaterial3D
+	if mat == null:
+		mat = StandardMaterial3D.new()
+		ball_visual.material_override = mat
+	var ball_colors := [Color(0.96, 0.96, 0.91), Color(0.10, 0.92, 0.82), Color(0.96, 0.70, 0.12), Color(0.08, 0.08, 0.10)]
+	mat.albedo_color = ball_colors[clampi(skin_index, 0, ball_colors.size() - 1)]
+	mat.roughness = 0.38
+	mat.emission_enabled = skin_index == 1
+	if skin_index == 1:
+		mat.emission = Color(0.03, 0.32, 0.28)
+
 
 func _handle_vr_controls(delta: float) -> void:
 	if not xr_active or left_controller == null or right_controller == null:
@@ -414,29 +555,32 @@ func _build_ball() -> void:
 	ball.name = "Football"
 	ball.position = BALL_START
 	ball.mass = 0.43
-	ball.linear_damp = 0.12
-	ball.angular_damp = 0.08
+	# Keep the ball lively without making it skate forever. Rolling friction
+	# comes from the contact material; modest damping handles residual motion.
+	ball.linear_damp = 0.045
+	ball.angular_damp = 0.045
 	ball.continuous_cd = true
 	var shape := SphereShape3D.new()
 	shape.radius = 0.11
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	ball.add_child(collision)
-	var visual := MeshInstance3D.new()
+	ball_visual = MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.11
 	sphere.height = 0.22
-	visual.mesh = sphere
+	ball_visual.mesh = sphere
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.96, 0.96, 0.91)
 	mat.roughness = 0.38
-	visual.material_override = mat
-	ball.add_child(visual)
+	ball_visual.material_override = mat
+	ball.add_child(ball_visual)
 	add_child(ball)
 	var physics := PhysicsMaterial.new()
-	physics.bounce = 0.48
-	physics.friction = 0.55
+	physics.bounce = 0.52
+	physics.friction = 0.36
 	ball.physics_material_override = physics
+	previous_ball_position = ball.global_position
 
 func _build_goalkeeper() -> void:
 	goalkeeper = AnimatableBody3D.new()
@@ -464,8 +608,51 @@ func _build_goalkeeper() -> void:
 func _update_goalkeeper(delta: float) -> void:
 	if goalkeeper == null or ball == null:
 		return
-	var target_x := clampf(ball.global_position.x, -3.0, 3.0) if ball.global_position.z < -5.0 else 0.0
-	goalkeeper.position.x = move_toward(goalkeeper.position.x, target_x, 4.2 * delta)
+	var target_x := 0.0
+	if ball.global_position.z < -5.0:
+		target_x = clampf(ball.global_position.x, -3.0, 3.0)
+		# Read the ball's current travel and move toward where it will reach
+		# the goal line, rather than simply following its present position.
+		if ball.linear_velocity.z < -0.1:
+			var goal_plane := -FIELD_LENGTH / 2.0 + 0.65
+			var eta := clampf((goal_plane - ball.global_position.z) / ball.linear_velocity.z, 0.0, 0.8)
+			target_x = clampf(ball.global_position.x + ball.linear_velocity.x * eta, -3.0, 3.0)
+	goalkeeper.position.x = move_toward(goalkeeper.position.x, target_x, 6.0 * delta)
+
+func _build_opponent() -> void:
+	opponent = CharacterBody3D.new()
+	opponent.name = "AIOutfieldOpponent"
+	opponent.position = Vector3(0.0, 0.0, -4.0)
+	var collision := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.34
+	shape.height = 1.65
+	collision.shape = shape
+	collision.position.y = 0.85
+	opponent.add_child(collision)
+	var shirt := _capsule_visual(Vector3(0.0, 0.92, 0.0), Vector3(0.64, 1.12, 0.64), Color(0.78, 0.08, 0.10))
+	opponent.add_child(shirt)
+	opponent.add_child(_sphere_visual(Vector3(0.0, 1.62, 0.0), 0.17, Color(0.66, 0.47, 0.34)))
+	add_child(opponent)
+
+func _update_opponent(delta: float) -> void:
+	if opponent == null or ball == null or not match_active or menu_open:
+		return
+	opponent_kick_cooldown = maxf(0.0, opponent_kick_cooldown - delta)
+	var target := ball.global_position
+	target.y = 0.0
+	var here := opponent.global_position
+	here.y = 0.0
+	var direction := target - here
+	if direction.length() > 0.65:
+		opponent.velocity = direction.normalized() * 2.15
+	else:
+		opponent.velocity = Vector3.ZERO
+	opponent.move_and_slide()
+	if opponent_kick_cooldown <= 0.0 and opponent.global_position.distance_to(ball.global_position) < 0.72 and ball.global_position.y < 0.65:
+		var toward_goal := (Vector3(0.0, 0.0, FIELD_LENGTH / 2.0) - ball.global_position).normalized()
+		ball.apply_central_impulse((toward_goal + Vector3.UP * 0.10) * 1.75)
+		opponent_kick_cooldown = 0.9
 
 func _build_scoreboard() -> void:
 	score_label = Label3D.new()
@@ -483,7 +670,7 @@ func _physics_process(delta: float) -> void:
 	right_kick_cooldown = maxf(0.0, right_kick_cooldown - delta)
 	# Do not let menu-selection presses kick the ball. A short cooldown also
 	# prevents one held trigger from applying a fresh impulse every physics frame.
-	if not menu_open:
+	if not menu_open and match_active:
 		if _kick_from_foot(left_foot_visual, previous_left, left_controller, left_kick_cooldown):
 			left_kick_cooldown = 0.22
 		if _kick_from_foot(right_foot_visual, previous_right, right_controller, right_kick_cooldown):
@@ -492,24 +679,39 @@ func _physics_process(delta: float) -> void:
 		previous_left = left_foot_visual.global_position
 	if right_foot_visual:
 		previous_right = right_foot_visual.global_position
-	if ball.position.y < -3.0:
+	goal_cooldown = maxf(0.0, goal_cooldown - delta)
+	_apply_ball_aerodynamics()
+	if ball.global_position.y < -3.0:
 		_reset_ball()
-	if absf(ball.position.z) > FIELD_LENGTH / 2.0 - 0.65 and absf(ball.position.x) < 3.54 and ball.position.y < 2.29:
-		if ball.linear_velocity.length() > 0.5:
-			score += 1
-			score_label.text = "ONE TOUCH  |  MATCH\nYOU  %d - 0  OPPONENT\nGOAL!" % score
-			_reset_ball()
+	else:
+		_check_goal_crossing()
+	if absf(ball.global_position.x) > FIELD_WIDTH / 2.0 + 3.0 or absf(ball.global_position.z) > FIELD_LENGTH / 2.0 + 4.0:
+		_reset_ball()
 
 func _process(delta: float) -> void:
 	_handle_vr_controls(delta)
 	_update_legs_from_player_motion(delta)
 	_update_goalkeeper(delta)
+	_update_opponent(delta)
 	if not menu_open and match_time > 0.0:
 		match_time = maxf(0.0, match_time - delta)
 		if score_label:
-			score_label.text = "ONE TOUCH  |  MATCH\nYOU  %d - 0  OPPONENT\n%02d:%02d\nMove: left stick  |  Turn: right stick\nSwing foot + squeeze trigger to shoot" % [score, int(match_time) / 60, int(match_time) % 60]
-		if match_time <= 0.0:
-			score_label.text = "FULL TIME\nYOU  %d - 0  OPPONENT\nPress A/B to open the menu" % score
+			score_label.text = "ONE TOUCH  |  MATCH\nYOU  %d - %d  OPPONENT\n%02d:%02d\nBeat the red-shirt opponent and goalkeeper!" % [score, opponent_score, int(match_time) / 60, int(match_time) % 60]
+		if match_time <= 0.0 and game_mode in [1, 3]:
+			match_active = false
+			score_label.text = "FULL TIME\nYOU  %d - %d  OPPONENT\n%s\nPress A/B to open the menu" % [score, opponent_score, "YOU WIN!" if score > opponent_score else ("DRAW!" if score == opponent_score else "OPPONENT WINS!")]
+
+func _update_scoreboard_text() -> void:
+	if score_label == null:
+		return
+	if game_mode == 1:
+		score_label.text = "ONE TOUCH | 60s SHOOTOUT\nGOALS: %d  SHOTS: %d  ON TARGET: %d\nTIME: %02d:%02d" % [score, shots_taken, shots_on_target, int(match_time) / 60, int(match_time) % 60]
+	elif game_mode == 3:
+		score_label.text = "ONE TOUCH | MATCH\nYOU %d - %d OPPONENT\nTIME: %02d:%02d" % [score, opponent_score, int(match_time) / 60, int(match_time) % 60]
+	elif game_mode == 2:
+		score_label.text = "ONE TOUCH | KEEPER PRACTICE\nSAVES: %d\nShoot towards the goal to test the keeper." % saves_made
+	else:
+		score_label.text = "ONE TOUCH | FREE TRAINING\nGOALS: %d\nMove: left stick | Turn: right stick\nSwing foot + squeeze trigger to shoot." % score
 
 func _update_legs_from_player_motion(delta: float) -> void:
 	if xr_camera == null:
@@ -539,16 +741,62 @@ func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRCont
 	var velocity := (current - previous) / maxf(get_physics_process_delta_time(), 0.001)
 	var offset := ball.global_position - current
 	if offset.length() < 0.48 and velocity.length() > 0.55:
-		var impulse := velocity.normalized() * clampf(velocity.length() * 0.48, 1.2, 8.0)
-		impulse.y = maxf(impulse.y, 0.35)
+		var kick_strength := clampf(velocity.length() * 0.42, 0.8, 4.8)
+		var impulse := velocity.normalized() * kick_strength
+		impulse.y = maxf(impulse.y, 0.38)
 		ball.apply_central_impulse(impulse)
+		# Off-centre contact adds sidespin/topspin so shots can bend in flight.
+		var side_spin := clampf(-offset.x * kick_strength * 3.0, -1.25, 1.25)
+		var back_spin := clampf(offset.y * kick_strength * 2.0, -0.85, 0.85)
+		ball.apply_torque_impulse(Vector3(back_spin, side_spin, 0.0))
+		if game_mode == 1 or game_mode == 3:
+			shots_taken += 1
 		return true
 	return false
+
+func _apply_ball_aerodynamics() -> void:
+	if ball == null:
+		return
+	# A small Magnus force makes sidespin visibly curve the ball. The force is
+	# capped to keep the effect controllable and suitable for standalone VR.
+	if ball.linear_velocity.length() > 0.25 and ball.angular_velocity.length() > 0.1:
+		var magnus_force := ball.angular_velocity.cross(ball.linear_velocity) * 0.006
+		if magnus_force.length() > 0.9:
+			magnus_force = magnus_force.normalized() * 0.9
+		ball.apply_central_force(magnus_force)
+
+func _check_goal_crossing() -> void:
+	var current := ball.global_position
+	if goal_cooldown > 0.0:
+		previous_ball_position = current
+		return
+	var goal_line := FIELD_LENGTH / 2.0 - 0.65
+	var player_goal_crossed := previous_ball_position.z > -goal_line and current.z <= -goal_line
+	var own_goal_crossed := previous_ball_position.z < goal_line and current.z >= goal_line
+	if player_goal_crossed or own_goal_crossed:
+		var plane_z := -goal_line if player_goal_crossed else goal_line
+		var travel_z := current.z - previous_ball_position.z
+		var fraction := (plane_z - previous_ball_position.z) / travel_z if absf(travel_z) > 0.0001 else 0.0
+		var crossing := previous_ball_position.lerp(current, clampf(fraction, 0.0, 1.0))
+		# Score only if the whole ball passes between the posts and below the bar.
+		if absf(crossing.x) <= 3.54 and crossing.y >= 0.11 and crossing.y <= 2.29:
+			if player_goal_crossed:
+				score += 1
+			else:
+				opponent_score += 1
+			_reset_ball()
+			goal_cooldown = 1.2
+			if opponent:
+				opponent.global_position = Vector3(0.0, 0.0, -4.0)
+			_update_scoreboard_text()
+			return
+	previous_ball_position = current
 
 func _reset_ball() -> void:
 	ball.global_position = BALL_START
 	ball.linear_velocity = Vector3.ZERO
 	ball.angular_velocity = Vector3.ZERO
+	previous_ball_position = BALL_START
 
 func _box_body(node_name: String, size: Vector3, at: Vector3, _tint: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -571,7 +819,25 @@ func _add_box_visual(parent: Node3D, size: Vector3, tint: Color) -> void:
 	mat.albedo_color = tint
 	mat.roughness = 0.82
 	mesh_instance.material_override = mat
+	if parent.name == "Pitch":
+		pitch_material = mat
+	elif parent.name.contains("Seats"):
+		stand_materials.append(mat)
 	parent.add_child(mesh_instance)
+
+
+func _add_rotated_pitch_line(at: Vector3, size: Vector3, rotation_y: float) -> void:
+	var line := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	line.mesh = mesh
+	line.position = at
+	line.rotation.y = rotation_y
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.88, 0.92, 0.82)
+	line.material_override = mat
+	add_child(line)
+
 
 func _add_pitch_line(at: Vector3, size: Vector3) -> void:
 	var line := MeshInstance3D.new()

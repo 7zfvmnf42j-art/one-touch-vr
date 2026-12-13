@@ -24,10 +24,11 @@ openxr/shaders/enabled=true
 
 [autoload]
 FirebaseBackend="*res://firebase_backend.gd"
+OneTouchNetwork="*res://multiplayer_manager.gd"
 
 [one_touch]
 firebase_database_url=""
 firebase_auth_token=""
 
 [editor_plugins]
-enabled=PackedStringArray("res://addons/quest_manifest/plugin.cfg")
+enabled=PackedStringArray("res://addons/quest_manifest/plugin.cfg", "res://addons/talo/plugin.cfg")
