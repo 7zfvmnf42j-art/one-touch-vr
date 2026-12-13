@@ -157,7 +157,7 @@ func _make_controller(parent: Node3D, node_name: String, hand: StringName, tint:
 	var controller := XRController3D.new()
 	controller.name = node_name
 	controller.tracker = hand
-	controller.pose = &"default"
+	controller.pose = &"default_pose"
 	parent.add_child(controller)
 	# Controllers are tracking inputs only. The visible boots are placed on the
 	# avatar's clamped virtual feet, never on the hand-tracked controller nodes.
@@ -293,7 +293,7 @@ func _handle_vr_controls(delta: float) -> void:
 	if not xr_active or left_controller == null or right_controller == null:
 		_update_avatar_attachment()
 		return
-	var menu_pressed := left_controller.is_button_pressed(&"primary") or right_controller.is_button_pressed(&"secondary")
+	var menu_pressed := left_controller.is_button_pressed(&"ax_button") or left_controller.is_button_pressed(&"by_button") or right_controller.is_button_pressed(&"ax_button") or right_controller.is_button_pressed(&"by_button")
 	if menu_pressed and not menu_was_pressed:
 		menu_open = not menu_open
 		vr_menu.visible = menu_open
