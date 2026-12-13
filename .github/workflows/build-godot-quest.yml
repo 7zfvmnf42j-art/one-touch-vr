@@ -40,10 +40,21 @@ jobs:
           include-templates: true
 
       - name: Restore stable Android debug signing key
+        id: signing-key-cache
         uses: actions/cache@v4
         with:
           path: ~/.android/debug.keystore
           key: one-touch-android-debug-keystore-v1
+
+      - name: Require the previously saved signing key
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.signing-key-cache.outputs.cache-hit }}" != "true" ]; then
+            echo "The stable One Touch signing key was not restored. Refusing to create a different signing key."
+            exit 1
+          fi
+          test -s "$HOME/.android/debug.keystore"
+          echo "Stable One Touch signing key restored."
 
       - name: Create Android debug signing key if missing
         run: |
