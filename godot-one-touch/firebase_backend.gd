@@ -63,7 +63,7 @@ func _valid_key(value: String) -> bool:
 	regex.compile("^[A-Za-z0-9_-]{1,64}$")
 	return regex.search(value) != null
 
-func _request_json(method: String, path: String, payload: Variant) -> Dictionary:
+func _request_json(method: String, path: String, payload: Variant = null) -> Dictionary:
 	if not is_configured():
 		var message := "Firebase is not configured. Set one_touch/firebase_database_url in project settings."
 		backend_status.emit(message)
