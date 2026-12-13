@@ -5,7 +5,7 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Classic Match Ball", "Neon Volt Ball", "Gold Pro Ball", "Street Black Ball", "Red Boots", "Gold Boots", "Stadium: Day", "Stadium: Night", "Stadium: Sunset", "START TRAINING"]
+const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Classic Match Ball", "Neon Volt Ball", "Gold Pro Ball", "Street Black Ball", "Red Boots", "Gold Boots", "Stadium: Day", "Stadium: Night", "Stadium: Sunset", "MODE: Free Training", "MODE: 60s Shootout", "MODE: Keeper Practice", "MODE: Reset Match", "START TRAINING"]
 
 var ball: RigidBody3D
 var ball_visual: MeshInstance3D
@@ -21,6 +21,10 @@ var left_kick_cooldown := 0.0
 var right_kick_cooldown := 0.0
 var score := 0
 var match_time := 180.0
+var game_mode := 0
+var shots_taken := 0
+var shots_on_target := 0
+var saves_made := 0
 var goalkeeper: AnimatableBody3D
 var score_label: Label3D
 var xr_active := false
@@ -307,6 +311,44 @@ func _box_visual_node(size: Vector3, at: Vector3, tint: Color) -> MeshInstance3D
 	return visual
 
 func _apply_selected_item() -> void:
+	if selected_item == 16:
+		game_mode = 0
+		match_time = 0.0
+		score = 0
+		_reset_ball()
+		_update_scoreboard_text()
+		_update_menu_text()
+		return
+	if selected_item == 17:
+		game_mode = 1
+		match_time = 60.0
+		score = 0
+		shots_taken = 0
+		shots_on_target = 0
+		_reset_ball()
+		_update_scoreboard_text()
+		_update_menu_text()
+		return
+	if selected_item == 18:
+		game_mode = 2
+		match_time = 0.0
+		score = 0
+		saves_made = 0
+		_reset_ball()
+		_update_scoreboard_text()
+		_update_menu_text()
+		return
+	if selected_item == 19:
+		game_mode = 0
+		match_time = 180.0
+		score = 0
+		shots_taken = 0
+		shots_on_target = 0
+		saves_made = 0
+		_reset_ball()
+		_update_scoreboard_text()
+		_update_menu_text()
+		return
 	equipped_item = selected_item
 	var kit_colors := [Color(0.08, 0.22, 0.78), Color(0.05, 0.22, 0.9), Color(0.8, 0.06, 0.08), Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.88), Color(0.08, 0.3, 0.82), Color(0.08, 0.22, 0.78)]
 	var boot_colors := [Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05)]
@@ -579,6 +621,16 @@ func _process(delta: float) -> void:
 			score_label.text = "ONE TOUCH  |  MATCH\nYOU  %d - 0  OPPONENT\n%02d:%02d\nMove: left stick  |  Turn: right stick\nSwing foot + squeeze trigger to shoot" % [score, int(match_time) / 60, int(match_time) % 60]
 		if match_time <= 0.0:
 			score_label.text = "FULL TIME\nYOU  %d - 0  OPPONENT\nPress A/B to open the menu" % score
+
+func _update_scoreboard_text() -> void:
+	if score_label == null:
+		return
+	if game_mode == 1:
+		score_label.text = "ONE TOUCH | 60s SHOOTOUT\\nGOALS: %d  SHOTS: %d  ON TARGET: %d\\nTIME: %02d:%02d" % [score, shots_taken, shots_on_target, int(match_time) / 60, int(match_time) % 60]
+	elif game_mode == 2:
+		score_label.text = "ONE TOUCH | KEEPER PRACTICE\\nSAVES: %d\\nShoot towards the goal to test the keeper." % saves_made
+	else:
+		score_label.text = "ONE TOUCH | FREE TRAINING\\nGOALS: %d\\nMove: left stick | Turn: right stick\\nSwing foot + squeeze trigger to shoot." % score
 
 func _update_legs_from_player_motion(delta: float) -> void:
 	if xr_camera == null:
