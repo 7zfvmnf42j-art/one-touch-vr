@@ -1,43 +1,39 @@
 # ONE TOUCH VR
 
-One Touch is being built as a native Meta Quest VR football prototype. The current APK project is **Godot 4.6.2** in `godot-one-touch/`.
+One Touch is a **native, standalone Meta Quest VR football game prototype**. It is built with Godot 4.6.2 and OpenXR in `godot-one-touch/`.
+
+The Quest game is an Android APK. It does not run in a web browser and does not use WebXR.
 
 ## Current Quest prototype
 
 - OpenXR startup for Quest headsets
-- Arm64 Android export
+- ARM64 Android export
 - Training pitch, stands and two goals
 - Physics-based football
-- Player body, tracked controller-driven virtual feet
+- Player body and controller-tracked virtual feet
 - Left-stick movement and right-stick turning
 - Trigger-held foot kicks
-- Basic player/shop menu and score display
+- In-headset player/shop menu and score display
 
 This is an early playable-demo foundation, not the finished game. Online multiplayer, 11v11 matches, career mode, AI teammates/opponents, a full shop backend and creator AI are not implemented yet.
 
-## Build the Quest APK
+## Build the standalone Quest APK
 
-The only active Quest APK workflow is:
+The active Quest APK workflow is:
 
 `.github/workflows/build-godot-quest.yml`
 
-It uses Godot 4.6.2, Java 17 and the Android SDK. No Unity licence or Unity secrets are required.
+It builds the native Godot project for Android/Meta Quest using Godot 4.6.2, Java 17 and the Android SDK. No browser or website is involved in launching the game.
 
-The workflow checks:
-- Godot project and editor-plugin loading
-- A headless scene smoke test
-- APK archive integrity and Android signing
-- Arm64 OpenXR loader inclusion
-- Quest VR manifest category and launch activity
+The workflow checks project loading, a headless scene smoke test, APK archive integrity and signing, ARM64 OpenXR loader inclusion, and Quest VR manifest entries.
 
-A green GitHub build confirms the APK passed those automated checks. It does **not** prove the app has been tested on a physical Quest headset; headset launch and controller behaviour still need real-device testing.
+A green GitHub build confirms automated packaging checks passed. It does **not** prove the app has been tested on a physical Quest headset; headset launch, tracking and controller behaviour still need real-device testing.
 
 ## Repository layout
 
-- `godot-one-touch/` — current native Quest game project.
-- `godot-one-touch/addons/quest_manifest/` — export plugin that adds the Quest-specific manifest entries during Godot export.
-- `Assets/`, `Packages/`, `ProjectSettings/` — older Unity experiment retained as legacy source; it is not used by the current APK workflow.
-- `docs/index.html` and `website/` — older browser/WebXR experiments, not the native Quest game.
+- `godot-one-touch/` — the actual native Quest game.
+- `godot-one-touch/addons/quest_manifest/` — Quest-specific Android manifest export plugin.
+- `Assets/`, `Packages/`, `ProjectSettings/` — older Unity experiment retained as legacy source; not used by the current APK workflow.
 - `discord-cc-bot/` — separate Discord creator-application bot project.
 
-Do not use the old Unity or browser experiments as the current Quest APK build.
+The game to install on the Quest is the APK produced by the native Quest build workflow.
