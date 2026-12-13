@@ -96,7 +96,7 @@ func publish_player_state(position: Vector3, yaw: float) -> void:
 		return
 	if multiplayer.is_server():
 		remote_player_state_received.emit(1, position, yaw)
-		rpc("receive_player_state", 1, position, yaw)
+		rpc("apply_player_state", 1, position, yaw)
 	else:
 		rpc_id(1, "receive_player_state", multiplayer.get_unique_id(), position, yaw)
 
