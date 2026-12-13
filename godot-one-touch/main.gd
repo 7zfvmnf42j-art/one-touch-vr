@@ -92,6 +92,31 @@ func _build_stadium() -> void:
 	_add_pitch_line(Vector3(-FIELD_WIDTH / 2.0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_add_pitch_line(Vector3(FIELD_WIDTH / 2.0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_add_pitch_line(Vector3(0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
+	# Alternating turf bands add depth without heavy textures or expensive shaders.
+	for stripe in range(10):
+		var stripe_z := -FIELD_LENGTH / 2.0 + (float(stripe) + 0.5) * (FIELD_LENGTH / 10.0)
+		var stripe_color := Color(0.095, 0.39, 0.16) if stripe % 2 == 0 else Color(0.075, 0.32, 0.13)
+		var stripe_mesh := _box_visual_node(Vector3(FIELD_WIDTH - 0.12, 0.008, FIELD_LENGTH / 10.0), Vector3(0.0, -0.014, stripe_z), stripe_color)
+		add_child(stripe_mesh)
+	# Penalty areas and six-yard boxes.
+	for end in [-1.0, 1.0]:
+		var goal_line_z := end * (FIELD_LENGTH / 2.0 - 0.05)
+		_add_pitch_line(Vector3(0.0, 0.012, end * 10.2), Vector3(10.8, 0.018, 0.045))
+		_add_pitch_line(Vector3(-5.4, 0.012, end * 12.6), Vector3(0.045, 0.018, 4.8))
+		_add_pitch_line(Vector3(5.4, 0.012, end * 12.6), Vector3(0.045, 0.018, 4.8))
+		_add_pitch_line(Vector3(0.0, 0.012, end * 13.9), Vector3(4.2, 0.018, 0.045))
+		_add_pitch_line(Vector3(-2.1, 0.012, end * 14.8), Vector3(0.045, 0.018, 1.8))
+		_add_pitch_line(Vector3(2.1, 0.012, end * 14.8), Vector3(0.045, 0.018, 1.8))
+		_add_pitch_line(Vector3(0.0, 0.012, end * 15.7), Vector3(4.2, 0.018, 0.045))
+	# A segmented centre circle keeps the markings crisp on standalone hardware.
+	for segment in range(48):
+		var angle := TAU * float(segment) / 48.0
+		var point := Vector3(cos(angle) * 2.35, 0.012, sin(angle) * 2.35)
+		var arc_piece := _box_visual_node(Vector3(0.32, 0.018, 0.045), point, Color(0.9, 0.94, 0.84))
+		arc_piece.rotation.y = -angle
+		add_child(arc_piece)
+	var centre_spot := _sphere_visual(Vector3(0.0, 0.02, 0.0), 0.07, Color(0.92, 0.95, 0.86))
+	add_child(centre_spot)
 	_build_stands()
 	_build_christmas_decorations()
 	_build_goal(Vector3(0, 0, -FIELD_LENGTH / 2.0 + 0.65))
@@ -410,7 +435,11 @@ func _update_avatar_attachment() -> void:
 	var head_local := xr_origin.to_local(xr_camera.global_position)
 	var head_height := clampf(head_local.y, 1.1, 2.1)
 	avatar_root.position = Vector3(head_local.x, 0.0, head_local.z)
-	avatar_root.rotation.y = xr_camera.global_rotation.y
+	# avatar_root is a child of XROrigin3D, so use headset yaw relative to
+	# that origin. Applying global yaw here double-rotated the body whenever
+	# the player turned, making the feet appear offset from the player.
+	var camera_basis_in_origin := xr_origin.global_transform.basis.inverse() * xr_camera.global_transform.basis
+	avatar_root.rotation.y = camera_basis_in_origin.get_euler().y
 	if avatar_head:
 		avatar_head.position = Vector3(0.0, head_height - 0.12, 0.0)
 	if avatar_torso:
