@@ -283,11 +283,18 @@ func _build_vr_menu() -> void:
 	panel.material_override = panel_mat
 	vr_menu.add_child(panel)
 	menu_label = Label3D.new()
-	menu_label.position = Vector3(-0.98, 0.66, -0.03)
-	menu_label.font_size = 23
-	menu_label.pixel_size = 0.00135
+	var logo := Sprite3D.new()
+	logo.name = "OneTouchVRLogo"
+	logo.texture = load("res://one_touch_logo.svg") as Texture2D
+	logo.pixel_size = 0.00145
+	logo.position = Vector3(0.0, 0.31, -0.045)
+	logo.shaded = false
+	vr_menu.add_child(logo)
+	menu_label.position = Vector3(-0.98, -0.24, -0.03)
+	menu_label.font_size = 20
+	menu_label.pixel_size = 0.00125
 	menu_label.modulate = Color(0.95, 0.97, 1.0)
-	menu_label.text = "ONE TOUCH VR\nPLAYER  |  SHOP\n\nPLAYER PREVIEW\nBlue home kit\n\nSHOP ITEMS"
+	menu_label.text = "PLAYER  |  SHOP\n\nPLAYER PREVIEW\nBlue home kit\n\nSHOP ITEMS"
 	vr_menu.add_child(menu_label)
 	_build_shop_preview()
 	_update_menu_text()
