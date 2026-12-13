@@ -106,8 +106,18 @@ public class OneTouchVRPlayer : MonoBehaviour
         foreach (OneTouchBall ball in balls)
         {
             if (ball == null || Vector3.Distance(contact, ball.transform.position) > kickReach) continue;
+
             Vector3 direction = velocity.normalized + Vector3.up * 0.12f;
-            ball.Kick(direction, Mathf.Clamp(velocity.magnitude * kickPower, 0.5f, 18f), ball.transform.position);
+            SphereCollider sphere = ball.GetComponent<SphereCollider>();
+            float radius = sphere != null
+                ? sphere.radius * Mathf.Max(ball.transform.lossyScale.x,
+                    ball.transform.lossyScale.y, ball.transform.lossyScale.z)
+                : 0.11f;
+            Vector3 fromBallToFoot = (contact - ball.transform.position).normalized;
+            Vector3 surfaceContact = ball.transform.position + fromBallToFoot * radius;
+
+            ball.Kick(direction, Mathf.Clamp(velocity.magnitude * kickPower, 0.5f, 18f),
+                surfaceContact);
             break;
         }
     }
