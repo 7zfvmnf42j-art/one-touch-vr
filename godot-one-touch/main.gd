@@ -1,6 +1,6 @@
 extends Node3D
 
-const FIELD_LENGTH := 30.0
+const FIELD_LENGTH := 30.0 # Christmas event build validation
 const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
