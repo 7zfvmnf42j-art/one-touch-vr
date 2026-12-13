@@ -94,6 +94,20 @@ func _build_stadium() -> void:
 	_add_pitch_line(Vector3(-FIELD_WIDTH / 2.0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_add_pitch_line(Vector3(FIELD_WIDTH / 2.0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_add_pitch_line(Vector3(0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
+	# Penalty areas and six-yard boxes at both ends.
+	for goal_direction in [-1.0, 1.0]:
+		_add_pitch_line(Vector3(0.0, 0.0, goal_direction * 10.5), Vector3(10.0, 0.025, 0.045))
+		for side in [-1.0, 1.0]:
+			_add_pitch_line(Vector3(side * 5.0, 0.0, goal_direction * 12.75), Vector3(0.045, 0.025, 4.5))
+		_add_pitch_line(Vector3(0.0, 0.0, goal_direction * 13.1), Vector3(5.0, 0.025, 0.045))
+		for side in [-1.0, 1.0]:
+			_add_pitch_line(Vector3(side * 2.5, 0.0, goal_direction * 14.0), Vector3(0.045, 0.025, 2.0))
+		_add_pitch_line(Vector3(0.0, 0.0, goal_direction * 15.0), Vector3(5.0, 0.025, 0.045))
+	# A segmented centre circle keeps the marking lightweight on Quest.
+	for segment in range(24):
+		var angle := TAU * float(segment) / 24.0
+		var circle_position := Vector3(cos(angle) * 2.0, 0.02, sin(angle) * 2.0)
+		_add_rotated_pitch_line(circle_position, Vector3(0.045, 0.025, 0.55), -angle)
 	_build_stands()
 	_build_goal(Vector3(0, 0, -FIELD_LENGTH / 2.0 + 0.65))
 	_build_goal(Vector3(0, 0, FIELD_LENGTH / 2.0 - 0.65))
@@ -631,6 +645,20 @@ func _add_box_visual(parent: Node3D, size: Vector3, tint: Color) -> void:
 	elif parent.name.contains("Seats"):
 		stand_materials.append(mat)
 	parent.add_child(mesh_instance)
+
+
+func _add_rotated_pitch_line(at: Vector3, size: Vector3, rotation_y: float) -> void:
+	var line := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	line.mesh = mesh
+	line.position = at
+	line.rotation.y = rotation_y
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.88, 0.92, 0.82)
+	line.material_override = mat
+	add_child(line)
+
 
 func _add_pitch_line(at: Vector3, size: Vector3) -> void:
 	var line := MeshInstance3D.new()
