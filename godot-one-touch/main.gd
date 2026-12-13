@@ -12,6 +12,8 @@ var left_controller: XRController3D
 var right_controller: XRController3D
 var previous_left := Vector3.ZERO
 var previous_right := Vector3.ZERO
+var left_kick_cooldown := 0.0
+var right_kick_cooldown := 0.0
 var score := 0
 var score_label: Label3D
 var xr_active := false
@@ -439,11 +441,18 @@ func _build_scoreboard() -> void:
 	score_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(score_label)
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if ball == null:
 		return
-	_kick_from_foot(left_foot_visual, previous_left, left_controller)
-	_kick_from_foot(right_foot_visual, previous_right, right_controller)
+	left_kick_cooldown = maxf(0.0, left_kick_cooldown - delta)
+	right_kick_cooldown = maxf(0.0, right_kick_cooldown - delta)
+	# Do not let menu-selection presses kick the ball. A short cooldown also
+	# prevents one held trigger from applying a fresh impulse every physics frame.
+	if not menu_open:
+		if _kick_from_foot(left_foot_visual, previous_left, left_controller, left_kick_cooldown):
+			left_kick_cooldown = 0.22
+		if _kick_from_foot(right_foot_visual, previous_right, right_controller, right_kick_cooldown):
+			right_kick_cooldown = 0.22
 	if left_foot_visual:
 		previous_left = left_foot_visual.global_position
 	if right_foot_visual:
@@ -478,12 +487,12 @@ func _update_legs_from_player_motion(delta: float) -> void:
 	var movement_amount := clampf((speed - 0.12) / maxf(MOVE_SPEED, 0.1), 0.0, 1.0)
 	_animate_player_legs(Vector2(0.0, movement_amount), delta)
 
-func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRController3D) -> void:
-	if foot == null or previous == Vector3.ZERO or controller == null:
-		return
+func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRController3D, cooldown: float) -> bool:
+	if foot == null or previous == Vector3.ZERO or controller == null or cooldown > 0.0:
+		return false
 	# A kick only happens while the player deliberately squeezes that foot's trigger.
 	if controller.get_float(&"trigger") < 0.65:
-		return
+		return false
 	var current := foot.global_position
 	var velocity := (current - previous) / maxf(get_physics_process_delta_time(), 0.001)
 	var offset := ball.global_position - current
@@ -491,6 +500,8 @@ func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRCont
 		var impulse := velocity.normalized() * clampf(velocity.length() * 0.48, 1.2, 8.0)
 		impulse.y = maxf(impulse.y, 0.35)
 		ball.apply_central_impulse(impulse)
+		return true
+	return false
 
 func _reset_ball() -> void:
 	ball.global_position = BALL_START
