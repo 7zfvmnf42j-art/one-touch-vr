@@ -5,7 +5,7 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Classic Match Ball", "Neon Volt Ball", "Gold Pro Ball", "Street Black Ball", "Red Boots", "Gold Boots", "Stadium: Day", "Stadium: Night", "Stadium: Sunset", "MODE: Free Training", "MODE: 60s Shootout", "MODE: Keeper Practice", "MODE: Reset Match", "START TRAINING"]
+const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Classic Match Ball", "Neon Volt Ball", "Gold Pro Ball", "Street Black Ball", "Red Boots", "Gold Boots", "Stadium: Day", "Stadium: Night", "Stadium: Sunset", "MODE: Free Training", "MODE: 60s Shootout", "MODE: Keeper Practice", "MODE: Reset Match", "START 3-MINUTE MATCH"]
 
 var ball: RigidBody3D
 var ball_visual: MeshInstance3D
@@ -348,8 +348,22 @@ func _apply_selected_item() -> void:
 		return
 	if selected_item == 19:
 		game_mode = 0
+		match_active = true
+		match_time = 0.0
+		score = 0
+		shots_taken = 0
+		shots_on_target = 0
+		saves_made = 0
+		_reset_ball()
+		_update_scoreboard_text()
+		_update_menu_text()
+		return
+	if selected_item == 20:
+		game_mode = 3
+		match_active = true
 		match_time = 180.0
 		score = 0
+		opponent_score = 0
 		shots_taken = 0
 		shots_on_target = 0
 		saves_made = 0
@@ -635,7 +649,7 @@ func _physics_process(delta: float) -> void:
 	right_kick_cooldown = maxf(0.0, right_kick_cooldown - delta)
 	# Do not let menu-selection presses kick the ball. A short cooldown also
 	# prevents one held trigger from applying a fresh impulse every physics frame.
-	if not menu_open:
+	if not menu_open and match_active:
 		if _kick_from_foot(left_foot_visual, previous_left, left_controller, left_kick_cooldown):
 			left_kick_cooldown = 0.22
 		if _kick_from_foot(right_foot_visual, previous_right, right_controller, right_kick_cooldown):
@@ -668,7 +682,8 @@ func _process(delta: float) -> void:
 		match_time = maxf(0.0, match_time - delta)
 		if score_label:
 			score_label.text = "ONE TOUCH  |  MATCH\nYOU  %d - %d  OPPONENT\n%02d:%02d\nBeat the red-shirt opponent and goalkeeper!" % [score, opponent_score, int(match_time) / 60, int(match_time) % 60]
-		if match_time <= 0.0:
+		if match_time <= 0.0 and game_mode in [1, 3]:
+			match_active = false
 			score_label.text = "FULL TIME\nYOU  %d - %d  OPPONENT\n%s\nPress A/B to open the menu" % [score, opponent_score, "YOU WIN!" if score > opponent_score else ("DRAW!" if score == opponent_score else "OPPONENT WINS!")]
 
 func _update_scoreboard_text() -> void:
@@ -676,6 +691,8 @@ func _update_scoreboard_text() -> void:
 		return
 	if game_mode == 1:
 		score_label.text = "ONE TOUCH | 60s SHOOTOUT\\nGOALS: %d  SHOTS: %d  ON TARGET: %d\\nTIME: %02d:%02d" % [score, shots_taken, shots_on_target, int(match_time) / 60, int(match_time) % 60]
+	elif game_mode == 3:
+		score_label.text = "ONE TOUCH | MATCH\nYOU %d - %d OPPONENT\nTIME: %02d:%02d" % [score, opponent_score, int(match_time) / 60, int(match_time) % 60]
 	elif game_mode == 2:
 		score_label.text = "ONE TOUCH | KEEPER PRACTICE\\nSAVES: %d\\nShoot towards the goal to test the keeper." % saves_made
 	else:
