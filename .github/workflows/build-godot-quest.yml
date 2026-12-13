@@ -202,7 +202,10 @@ jobs:
           print("DEBUG launcher configured; writing manifest", flush=True)
           ET.indent(tree, space="    ")
           tree.write(manifest, encoding="utf-8", xml_declaration=True)
-          print("Quest VR manifest patched: headtracking, Quest device support, and VR launch category.")
+          # Godot 4.6 regenerates the launcher manifest during export. Keep the
+          # patched source manifest read-only so the exporter preserves our alias filter.
+          manifest.chmod(0o444)
+          print("Quest VR manifest patched and locked against Godot export regeneration.")
           PY
 
       - name: Check Android export templates
@@ -231,7 +234,9 @@ jobs:
           echo "Exported package details:"
           cat godot-one-touch/build/badging.txt
           grep -q "android.hardware.vr.headtracking" godot-one-touch/build/manifest-tree.txt
+          grep -q "android.intent.category.LAUNCHER" godot-one-touch/build/manifest-tree.txt
           grep -q "com.oculus.intent.category.VR" godot-one-touch/build/manifest-tree.txt
+          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$APK" | grep -q "^launchable-activity:"
 
       - name: Publish public APK release
         uses: softprops/action-gh-release@v2
