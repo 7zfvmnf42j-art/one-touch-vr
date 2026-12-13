@@ -6,6 +6,10 @@ on:
     paths:
       - "godot-one-touch/**"
       - ".github/workflows/build-godot-quest.yml"
+  pull_request:
+    paths:
+      - "godot-one-touch/**"
+      - ".github/workflows/build-godot-quest.yml"
 
 permissions:
   contents: write
@@ -58,11 +62,11 @@ jobs:
           from pathlib import Path
           path = Path("godot-one-touch/addons/talo/settings.cfg")
           path.write_text(
-              "access_key=" + json.dumps(os.environ["TALO_ACCESS_KEY"]) + "\\n"
-              + 'api_url="https://api.trytalo.com"\\n'
-              + 'auto_connect_socket=false\\n'
-              + '[player_auth]\\n'
-              + 'auto_start_session=false\\n',
+              "access_key=" + json.dumps(os.environ["TALO_ACCESS_KEY"]) + "\n"
+              + 'api_url="https://api.trytalo.com"\n'
+              + 'auto_connect_socket=false\n'
+              + '[player_auth]\n'
+              + 'auto_start_session=false\n',
               encoding="utf-8"
           )
           PY
@@ -129,7 +133,7 @@ jobs:
           test -f "$TEMPLATE"
           rm -rf godot-one-touch/android
           mkdir -p godot-one-touch/android/build
-          printf '%s\\n' '4.6.2.stable' > godot-one-touch/android/.build_version
+          printf '%s\n' '4.6.2.stable' > godot-one-touch/android/.build_version
           : > godot-one-touch/android/build/.gdignore
           unzip -q "$TEMPLATE" -d godot-one-touch/android/build
           test -f godot-one-touch/android/android/build.gradle || test -f godot-one-touch/android/build/build.gradle
@@ -177,6 +181,7 @@ jobs:
           grep -q "android:exported" godot-one-touch/build/manifest-tree.txt
 
       - name: Publish public APK release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: quest-build-${{ github.run_number }}
