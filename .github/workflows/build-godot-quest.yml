@@ -63,27 +63,19 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Import and validate project
-        run: godot --headless --editor --path godot-one-touch --quit
+      - name: Import and validate Godot project and Quest export plugin
+        run: |
+          set -euo pipefail
+          godot --headless --editor --path godot-one-touch --quit 2>&1 | tee godot-editor-check.log
+          grep -q "Quest Android manifest export plugin loaded" godot-editor-check.log
+          if grep -E "SCRIPT ERROR|Parse Error|ERROR:" godot-editor-check.log; then
+            echo "Godot project or export plugin reported an error."
+            exit 1
+          fi
 
-      - name: Restore Android build template and Gradle cache
-        id: android-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            godot-one-touch/android
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ runner.os }}-godot-4.6.2-quest-android-${{ hashFiles('godot-one-touch/export_presets.cfg') }}
-          restore-keys: |
-            ${{ runner.os }}-godot-4.6.2-quest-android-
-
-      - name: Prepare Quest Gradle template and VR manifest
+      - name: Restore Android Gradle source template
         run: |
           set -euxo pipefail
-          # Mirror Godot 4.6.2's own install_android_template_from_file():
-          # the Gradle sources go in android/build and the matching version
-          # identifier is written to android/.build_version.
           TEMPLATE="$HOME/.local/share/godot/export_templates/4.6.2.stable/android_source.zip"
           test -f "$TEMPLATE"
           rm -rf godot-one-touch/android
@@ -91,152 +83,46 @@ jobs:
           printf '%s\n' '4.6.2.stable' > godot-one-touch/android/.build_version
           : > godot-one-touch/android/build/.gdignore
           unzip -q "$TEMPLATE" -d godot-one-touch/android/build
+          test -f godot-one-touch/android/android/build.gradle || test -f godot-one-touch/android/build/build.gradle
           test -f godot-one-touch/android/.build_version
-          test -f godot-one-touch/android/build/build.gradle
-          echo "Extracted Android template files:"
-          find godot-one-touch/android/build -maxdepth 7 -type f | sort | head -200
-          MANIFEST="godot-one-touch/android/build/src/main/AndroidManifest.xml"
-          if [ ! -f "$MANIFEST" ]; then
-            echo "ERROR: Main AndroidManifest.xml was not found at $MANIFEST."
+          echo "Godot Android source template restored."
+
+      - name: Run headless scene smoke test
+        run: |
+          set -euo pipefail
+          godot --headless --path godot-one-touch --quit-after 5 2>&1 | tee godot-scene-smoke.log
+          if grep -E "SCRIPT ERROR|Parse Error" godot-scene-smoke.log; then
+            echo "The One Touch main scene did not pass its smoke test."
             exit 1
           fi
-          export MANIFEST
-          echo "Using manifest: $MANIFEST"
-          echo "Manifest before patch:"
-          sed -n '1,220p' "$MANIFEST"
-          python3 -u - <<'PY'
-          from pathlib import Path
-          import os
-          import xml.etree.ElementTree as ET
-
-          manifest = Path(os.environ["MANIFEST"])
-          android = "http://schemas.android.com/apk/res/android"
-          ET.register_namespace("android", android)
-          ET.register_namespace("tools", "http://schemas.android.com/tools")
-          tree = ET.parse(manifest)
-          root = tree.getroot()
-          print("DEBUG parsed root:", repr(root.tag), "children:", [(repr(x.tag), len(list(x))) for x in list(root)], flush=True)
-
-          def local_name(tag):
-              return tag.rsplit("}", 1)[-1]
-
-          def attr(name):
-              return "{" + android + "}" + name
-
-          # Android requires <application> and <uses-feature> to be direct
-          # children of <manifest>. Prefer the direct application node. If a
-          # template variant nests it, move the existing node to the manifest
-          # root rather than indexing a descendant in root's child list.
-          print("DEBUG locating application", flush=True)
-          app = next((node for node in list(root) if local_name(node.tag) == "application"), None)
-          if app is None:
-              nested_app = next((node for node in root.iter() if local_name(node.tag) == "application"), None)
-              if nested_app is not None:
-                  for parent in root.iter():
-                      if nested_app in list(parent):
-                          parent.remove(nested_app)
-                          break
-                  root.append(nested_app)
-                  app = nested_app
-                  print("Moved nested application node to the manifest root.")
-              else:
-                  app = ET.SubElement(root, "application")
-                  print("Template had no application node; created a minimal application node for the Quest export.")
-
-          print("DEBUG application located:", repr(app.tag), "children:", len(list(app)), flush=True)
-          feature_name = "android.hardware.vr.headtracking"
-          if not any(local_name(node.tag) == "uses-feature" and node.get(attr("name")) == feature_name for node in root):
-              feature = ET.Element("uses-feature")
-              feature.set(attr("name"), feature_name)
-              feature.set(attr("version"), "1")
-              feature.set(attr("required"), "true")
-              root.insert(0, feature)  # keep uses-feature before application
-
-          if not any(local_name(node.tag) == "meta-data" and node.get(attr("name")) == "com.oculus.supportedDevices" for node in app):
-              meta = ET.Element("meta-data")
-              meta.set(attr("name"), "com.oculus.supportedDevices")
-              meta.set(attr("value"), "quest2|questpro|quest3|quest3s")
-              app.insert(0, meta)
-
-          print("DEBUG metadata inserted; finding activities", flush=True)
-          activities = [node for node in app.iter() if local_name(node.tag) in ("activity", "activity-alias")]
-          if not activities:
-              activity = ET.SubElement(app, "activity")
-              activity.set(attr("name"), "org.godotengine.godot.GodotApp")
-              activities = [activity]
-              print("Added Godot launcher activity because the source template had none.")
-
-          # Put the Quest category on EVERY MAIN intent-filter. Godot's
-          # Android Gradle template can replace the launcher alias during
-          # manifest merging, so patching only one selected filter is fragile.
-          patched_filters = 0
-          for component in activities:
-              for intent_filter in component:
-                  if local_name(intent_filter.tag) != "intent-filter":
-                      continue
-                  actions = {node.get(attr("name")) for node in intent_filter if local_name(node.tag) == "action"}
-                  if "android.intent.action.MAIN" not in actions:
-                      continue
-                  categories = {node.get(attr("name")) for node in intent_filter if local_name(node.tag) == "category"}
-                  if "android.intent.category.LAUNCHER" not in categories and component is activities[0]:
-                      category = ET.SubElement(intent_filter, "category")
-                      category.set(attr("name"), "android.intent.category.LAUNCHER")
-                  if "com.oculus.intent.category.VR" not in categories:
-                      category = ET.SubElement(intent_filter, "category")
-                      category.set(attr("name"), "com.oculus.intent.category.VR")
-                  patched_filters += 1
-
-          if patched_filters == 0:
-              # No MAIN filter existed in this template: create the launcher
-              # directly on the first exported activity.
-              intent_filter = ET.SubElement(activities[0], "intent-filter")
-              action = ET.SubElement(intent_filter, "action")
-              action.set(attr("name"), "android.intent.action.MAIN")
-              launcher = ET.SubElement(intent_filter, "category")
-              launcher.set(attr("name"), "android.intent.category.LAUNCHER")
-              vr = ET.SubElement(intent_filter, "category")
-              vr.set(attr("name"), "com.oculus.intent.category.VR")
-              patched_filters = 1
-          print("Quest VR category added to", patched_filters, "MAIN intent filter(s).", flush=True)
-
-          print("DEBUG launcher configured; writing manifest", flush=True)
-          ET.indent(tree, space="    ")
-          tree.write(manifest, encoding="utf-8", xml_declaration=True)
-          # Godot 4.6 regenerates the launcher manifest during export. Keep the
-          # patched source manifest read-only so the exporter preserves our alias filter.
-          manifest.chmod(0o444)
-          print("Quest VR manifest patched and locked against Godot export regeneration.")
-          PY
-
-      - name: Check Android export templates
-        run: |
-          test -f "$HOME/.local/share/godot/export_templates/4.6.2.stable/android_debug.apk"
-          test -f "$HOME/.local/share/godot/export_templates/4.6.2.stable/android_release.apk"
 
       - name: Export Quest APK
         run: |
+          set -euxo pipefail
           mkdir -p godot-one-touch/build
           godot --headless --path godot-one-touch --export-debug "Android Quest" build/OneTouch-Quest3S.apk
+          test -s godot-one-touch/build/OneTouch-Quest3S.apk
 
-      - name: Verify Quest APK package and signature
+      - name: Verify Quest APK package, Quest manifest and signature
         run: |
+          set -euxo pipefail
           APK="godot-one-touch/build/OneTouch-Quest3S.apk"
-          test -s "$APK"
           file "$APK"
           unzip -t "$APK"
+          unzip -l "$APK" | grep "lib/arm64-v8a/libopenxr_loader.so"
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$APK" > godot-one-touch/build/badging.txt
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump xmltree "$APK" AndroidManifest.xml > godot-one-touch/build/manifest-tree.txt
+          echo "Quest manifest entries:"
+          grep -n -E "headtracking|oculus|LAUNCHER|IMMERSIVE_HMD" godot-one-touch/build/manifest-tree.txt || true
+          echo "Package details:"
+          cat godot-one-touch/build/badging.txt
           grep -q "sdkVersion:'29'" godot-one-touch/build/badging.txt
           grep -q "targetSdkVersion:'34'" godot-one-touch/build/badging.txt
-          echo "Quest manifest entries in the exported APK:"
-          grep -n -E "headtracking|oculus|VR" godot-one-touch/build/manifest-tree.txt || true
-          echo "Exported package details:"
-          cat godot-one-touch/build/badging.txt
           grep -q "android.hardware.vr.headtracking" godot-one-touch/build/manifest-tree.txt
-          grep -q "android.intent.category.LAUNCHER" godot-one-touch/build/manifest-tree.txt
           grep -q "com.oculus.intent.category.VR" godot-one-touch/build/manifest-tree.txt
-          "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$APK" | grep -q "^launchable-activity:"
+          grep -q "android.intent.category.LAUNCHER" godot-one-touch/build/manifest-tree.txt
+          grep -q "^launchable-activity:" godot-one-touch/build/badging.txt
 
       - name: Publish public APK release
         uses: softprops/action-gh-release@v2
