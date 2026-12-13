@@ -15,7 +15,20 @@ The Quest game is an Android APK. It does not run in a web browser and does not 
 - Trigger-held foot kicks
 - In-headset player/shop menu and score display
 
-This is an early playable-demo foundation, not the finished game. Online multiplayer, 11v11 matches, career mode, AI teammates/opponents, a full shop backend and creator AI are not implemented yet.
+This is an early playable-demo foundation, not the finished game. Online player movement, live ball synchronisation, 11v11 matches, career mode, AI teammates/opponents, a full shop backend and creator AI are not implemented yet.
+
+## Firebase lobby backend foundation
+
+The native Godot project now includes `firebase_backend.gd`, registered as the `FirebaseBackend` autoload. It provides REST helpers for creating, reading, listing, joining and leaving lobby records in Firebase Realtime Database.
+
+Before it can connect, configure these project settings in Godot:
+
+- `one_touch/firebase_database_url` — the HTTPS URL of your Firebase Realtime Database.
+- `one_touch/firebase_auth_token` — a valid Firebase ID token if your database rules require authentication.
+
+**Security:** do not make the database publicly writable. Set Firebase Realtime Database rules so users can only read/write the lobby records they are authorised to access. Never put a Firebase service-account key in the Quest app.
+
+**Important limitations:** this is lobby metadata plumbing only. It does not yet provide player accounts, token refresh, a public matchmaking UI, dedicated match servers, real-time player/ball movement, or a 5,000-concurrent-player guarantee. Firebase Realtime Database is not being used to stream VR physics. A separate real-time match networking/server layer is still required.
 
 ## Build the standalone Quest APK
 
@@ -32,6 +45,7 @@ A green GitHub build confirms automated packaging checks passed. It does **not**
 ## Repository layout
 
 - `godot-one-touch/` — the actual native Quest game.
+- `godot-one-touch/firebase_backend.gd` — Firebase Realtime Database lobby helper.
 - `godot-one-touch/addons/quest_manifest/` — Quest-specific Android manifest export plugin.
 - `Assets/`, `Packages/`, `ProjectSettings/` — older Unity experiment retained as legacy source; not used by the current APK workflow.
 - `discord-cc-bot/` — separate Discord creator-application bot project.
