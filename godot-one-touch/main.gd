@@ -2,8 +2,9 @@ extends Node3D
 
 const FIELD_LENGTH := 30.0
 const FIELD_WIDTH := 20.0
-const BALL_START := Vector3(0.0, 0.22, 5.0)
+const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
+const TURN_SPEED := 1.7
 const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "START TRAINING"]
 
 var ball: RigidBody3D
@@ -282,11 +283,10 @@ func _apply_selected_item() -> void:
 	if shop_preview_torso:
 		var preview_mat := shop_preview_torso.material_override as StandardMaterial3D
 		preview_mat.albedo_color = kit_colors[equipped_item]
-	if equipped_item >= 3 and equipped_item <= 5:
-		for foot in [left_foot_visual, right_foot_visual]:
-			if foot:
-				var boot_mat := foot.material_override as StandardMaterial3D
-				boot_mat.albedo_color = kit_colors[equipped_item]
+	for foot in [left_foot_visual, right_foot_visual]:
+		if foot:
+			var boot_mat := foot.material_override as StandardMaterial3D
+			boot_mat.albedo_color = kit_colors[equipped_item] if equipped_item >= 3 and equipped_item <= 5 else Color(0.04, 0.04, 0.05)
 	_update_menu_text()
 
 func _handle_vr_controls(delta: float) -> void:
@@ -299,8 +299,9 @@ func _handle_vr_controls(delta: float) -> void:
 		vr_menu.visible = menu_open
 	menu_was_pressed = menu_pressed
 	_update_avatar_attachment()
-	var trigger_pressed := right_controller.is_button_pressed(&"trigger")
+	var trigger_pressed := right_controller.get_float(&"trigger") > 0.65
 	var stick := left_controller.get_vector2(&"primary")
+	var turn_stick := right_controller.get_vector2(&"primary")
 	if menu_open:
 		menu_nav_cooldown = maxf(0.0, menu_nav_cooldown - delta)
 		if menu_nav_cooldown <= 0.0 and absf(stick.y) > 0.65:
@@ -317,12 +318,13 @@ func _handle_vr_controls(delta: float) -> void:
 			elif selected_item == SHOP_ITEMS.size() - 1:
 				menu_open = false
 				vr_menu.visible = false
-				score_label.text = "ONE TOUCH  |  TRAINING\\nGOALS: %d\\nMove with left stick. Kick the ball with your feet.\\nPress A or B to open the menu." % score
+				score_label.text = "ONE TOUCH  |  TRAINING\nGOALS: %d\nMove: left stick  |  Turn: right stick\nSqueeze trigger and swing foot to kick.\nPress A or B to open the menu." % score
 			else:
 				_apply_selected_item()
 		trigger_was_pressed = trigger_pressed
 		return
 	trigger_was_pressed = trigger_pressed
+	xr_origin.rotate_y(-turn_stick.x * TURN_SPEED * delta)
 	var input_dir := Vector3(stick.x, 0.0, -stick.y)
 	if input_dir.length() > 1.0:
 		input_dir = input_dir.normalized()
@@ -440,15 +442,15 @@ func _build_scoreboard() -> void:
 func _physics_process(_delta: float) -> void:
 	if ball == null:
 		return
-	_kick_from_foot(left_foot_visual, previous_left)
-	_kick_from_foot(right_foot_visual, previous_right)
+	_kick_from_foot(left_foot_visual, previous_left, left_controller)
+	_kick_from_foot(right_foot_visual, previous_right, right_controller)
 	if left_foot_visual:
 		previous_left = left_foot_visual.global_position
 	if right_foot_visual:
 		previous_right = right_foot_visual.global_position
 	if ball.position.y < -3.0:
 		_reset_ball()
-	if absf(ball.position.z) > FIELD_LENGTH / 2.0 - 0.65 and absf(ball.position.x) < 3.65 and ball.position.y < 2.5:
+	if absf(ball.position.z) > FIELD_LENGTH / 2.0 - 0.65 and absf(ball.position.x) < 3.54 and ball.position.y < 2.29:
 		if ball.linear_velocity.length() > 0.5:
 			score += 1
 			score_label.text = "ONE TOUCH  |  TRAINING\nGOALS: %d\nNice finish!" % score
@@ -476,8 +478,11 @@ func _update_legs_from_player_motion(delta: float) -> void:
 	var movement_amount := clampf((speed - 0.12) / maxf(MOVE_SPEED, 0.1), 0.0, 1.0)
 	_animate_player_legs(Vector2(0.0, movement_amount), delta)
 
-func _kick_from_foot(foot: MeshInstance3D, previous: Vector3) -> void:
-	if foot == null or previous == Vector3.ZERO:
+func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRController3D) -> void:
+	if foot == null or previous == Vector3.ZERO or controller == null:
+		return
+	# A kick only happens while the player deliberately squeezes that foot's trigger.
+	if controller.get_float(&"trigger") < 0.65:
 		return
 	var current := foot.global_position
 	var velocity := (current - previous) / maxf(get_physics_process_delta_time(), 0.001)
