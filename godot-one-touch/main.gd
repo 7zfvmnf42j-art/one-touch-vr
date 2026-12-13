@@ -321,16 +321,20 @@ func _box_visual_node(size: Vector3, at: Vector3, tint: Color) -> MeshInstance3D
 func _apply_selected_item() -> void:
 	if selected_item == 16:
 		game_mode = 0
+		match_active = true
 		match_time = 0.0
 		score = 0
+		opponent_score = 0
 		_reset_ball()
 		_update_scoreboard_text()
 		_update_menu_text()
 		return
 	if selected_item == 17:
 		game_mode = 1
+		match_active = true
 		match_time = 60.0
 		score = 0
+		opponent_score = 0
 		shots_taken = 0
 		shots_on_target = 0
 		_reset_ball()
@@ -339,8 +343,10 @@ func _apply_selected_item() -> void:
 		return
 	if selected_item == 18:
 		game_mode = 2
+		match_active = true
 		match_time = 0.0
 		score = 0
+		opponent_score = 0
 		saves_made = 0
 		_reset_ball()
 		_update_scoreboard_text()
@@ -690,7 +696,7 @@ func _update_scoreboard_text() -> void:
 	if score_label == null:
 		return
 	if game_mode == 1:
-		score_label.text = "ONE TOUCH | 60s SHOOTOUT\\nGOALS: %d  SHOTS: %d  ON TARGET: %d\\nTIME: %02d:%02d" % [score, shots_taken, shots_on_target, int(match_time) / 60, int(match_time) % 60]
+		score_label.text = "ONE TOUCH | 60s SHOOTOUT\nGOALS: %d  SHOTS: %d  ON TARGET: %d\nTIME: %02d:%02d" % [score, shots_taken, shots_on_target, int(match_time) / 60, int(match_time) % 60]
 	elif game_mode == 3:
 		score_label.text = "ONE TOUCH | MATCH\nYOU %d - %d OPPONENT\nTIME: %02d:%02d" % [score, opponent_score, int(match_time) / 60, int(match_time) % 60]
 	elif game_mode == 2:
