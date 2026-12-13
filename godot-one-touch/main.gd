@@ -30,9 +30,9 @@ var shots_on_target := 0
 var saves_made := 0
 var goalkeeper: AnimatableBody3D
 var opponent: CharacterBody3D
-var opponent_score := 0
-var match_active := true
-var goal_cooldown := 0.0
+
+
+
 var score_label: Label3D
 var xr_active := false
 var xr_origin: XROrigin3D
