@@ -1,14 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#123f2b"/>
-      <stop offset="1" stop-color="#071d16"/>
-    </linearGradient>
-  </defs>
-  <rect width="256" height="256" rx="52" fill="url(#bg)"/>
-  <circle cx="128" cy="128" r="82" fill="#f5f4ec" stroke="#d7e4d9" stroke-width="5"/>
-  <path d="M128 83 157 104 146 138 110 138 99 104Z" fill="#14251d"/>
-  <path d="m128 83 0-35M157 104l32-10M146 138l18 33M110 138l-18 33M99 104 67 94" fill="none" stroke="#14251d" stroke-width="8" stroke-linecap="round"/>
-  <path d="m67 94 22-30 39-16M189 94l-9-36-52-10M164 171l-1 29-35 10M92 171l1 29 35 10" fill="none" stroke="#14251d" stroke-width="7" stroke-linecap="round"/>
-  <path d="M43 218h170" stroke="#58c889" stroke-width="8" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#070a13"/><stop offset="1" stop-color="#02040a"/></linearGradient><linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#087cff"/><stop offset="1" stop-color="#0047db"/></linearGradient></defs><rect width="512" height="512" rx="94" fill="url(#bg)"/><path d="M0 0h190L0 112zM512 398v114H354z" fill="url(#blue)"/><path d="M40 404h432M256 405v64M95 468c58-28 264-28 322 0" fill="none" stroke="#344155" stroke-width="5"/><g fill="#fff"><circle cx="58" cy="126" r="7"/><circle cx="82" cy="112" r="7"/><circle cx="105" cy="126" r="7"/><circle cx="128" cy="112" r="7"/><circle cx="384" cy="112" r="7"/><circle cx="408" cy="126" r="7"/><circle cx="432" cy="112" r="7"/><circle cx="455" cy="126" r="7"/></g><text x="255" y="250" fill="#fff" font-family="Arial,sans-serif" font-size="86" font-style="italic" font-weight="900" text-anchor="middle" letter-spacing="-5">ONE</text><path d="M56 270h400l-20 14H42z" fill="url(#blue)"/><text x="256" y="355" fill="url(#blue)" font-family="Arial,sans-serif" font-size="83" font-style="italic" font-weight="900" text-anchor="middle" letter-spacing="-5">TOUCH</text><path d="M80 374h145M287 374h145" stroke="#fff" stroke-width="5"/><text x="256" y="393" fill="#fff" font-family="Arial,sans-serif" font-size="31" font-style="italic" font-weight="900" text-anchor="middle">VR</text><circle cx="376" cy="199" r="64" fill="#fff" stroke="#111827" stroke-width="8"/><circle cx="376" cy="199" r="54" fill="#fff" stroke="#111" stroke-width="3"/><path d="m376 164 19 14-7 23h-24l-7-23zM337 185l16 8-2 20-20 7-11-17zM400 194l18-8 10 19-14 17-18-8zM354 228l17 10-2 19-21 5-11-17zM395 229l17-8 13 14-8 20-21-2z" fill="#10131b" stroke="#10131b" stroke-width="2"/><path d="M280 148 352 91 438 89 385 112 319 159" fill="none" stroke="url(#blue)" stroke-width="13"/></svg>
