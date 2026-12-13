@@ -39,6 +39,9 @@ var trigger_was_pressed := false
 var last_move := Vector2.ZERO
 var gait_phase := 0.0
 var gait_amount := 0.0
+var left_ankle_smoothed := Vector3(-0.13, 0.08, 0.0)
+var right_ankle_smoothed := Vector3(0.13, 0.08, 0.0)
+var ankles_initialised := false
 var previous_player_world_position := Vector3.ZERO
 var has_previous_player_position := false
 var menu_nav_cooldown := 0.0
@@ -440,24 +443,54 @@ func _animate_player_legs(stick: Vector2, delta: float) -> void:
 	var right_lift := maxf(0.0, cos(gait_phase + PI)) * lift
 	var left_hip := Vector3(-0.13, hip_height, 0.0)
 	var right_hip := Vector3(0.13, hip_height, 0.0)
-	var left_ankle := Vector3(-0.13, 0.08 + left_lift, -left_swing)
-	var right_ankle := Vector3(0.13, 0.08 + right_lift, -right_swing)
-	# In VR, the tracked controllers drive the visible boots directly.
-	# This makes the player's hands act as their feet instead of leaving
-	# the avatar legs disconnected from controller movement.
+	var left_target := Vector3(-0.13, 0.08 + left_lift, -left_swing)
+	var right_target := Vector3(0.13, 0.08 + right_lift, -right_swing)
+
+	# Map the tracked controller poses into a limited, body-relative foot range.
+	# Converting through avatar_root keeps the boots attached when the player turns
+	# or moves around the room instead of leaving them at old world coordinates.
 	if xr_active and left_controller and right_controller:
 		if left_controller.position.length() > 0.12:
 			var tracked_left := avatar_root.to_local(left_controller.global_position)
-			left_ankle = Vector3(clampf(tracked_left.x, -0.85, -0.05), clampf(tracked_left.y, 0.06, 1.35), clampf(tracked_left.z, -0.9, 0.75))
+			left_target = Vector3(
+				clampf(tracked_left.x, -0.72, -0.055),
+				clampf(tracked_left.y, 0.055, 1.18),
+				clampf(tracked_left.z, -0.78, 0.62)
+			)
 		if right_controller.position.length() > 0.12:
 			var tracked_right := avatar_root.to_local(right_controller.global_position)
-			right_ankle = Vector3(clampf(tracked_right.x, 0.05, 0.85), clampf(tracked_right.y, 0.06, 1.35), clampf(tracked_right.z, -0.9, 0.75))
-	_update_leg_segment(left_leg, left_hip, left_ankle)
-	_update_leg_segment(right_leg, right_hip, right_ankle)
+			right_target = Vector3(
+				clampf(tracked_right.x, 0.055, 0.72),
+				clampf(tracked_right.y, 0.055, 1.18),
+				clampf(tracked_right.z, -0.78, 0.62)
+			)
+
+	# Prevent impossible leg extension while still allowing high kicks.
+	left_target = _limit_ankle_reach(left_hip, left_target, 1.18)
+	right_target = _limit_ankle_reach(right_hip, right_target, 1.18)
+	if not ankles_initialised:
+		left_ankle_smoothed = left_target
+		right_ankle_smoothed = right_target
+		ankles_initialised = true
+	else:
+		# Smooth controller jitter without making the feet feel laggy.
+		var blend := 1.0 - exp(-delta * 20.0)
+		left_ankle_smoothed = left_ankle_smoothed.lerp(left_target, blend)
+		right_ankle_smoothed = right_ankle_smoothed.lerp(right_target, blend)
+
+	_update_leg_segment(left_leg, left_hip, left_ankle_smoothed)
+	_update_leg_segment(right_leg, right_hip, right_ankle_smoothed)
 	if left_foot_visual:
-		left_foot_visual.position = left_ankle + Vector3(0.0, -0.04, -0.08)
+		left_foot_visual.position = left_ankle_smoothed + Vector3(0.0, -0.04, -0.08)
 	if right_foot_visual:
-		right_foot_visual.position = right_ankle + Vector3(0.0, -0.04, -0.08)
+		right_foot_visual.position = right_ankle_smoothed + Vector3(0.0, -0.04, -0.08)
+
+func _limit_ankle_reach(hip: Vector3, ankle: Vector3, max_reach: float) -> Vector3:
+	var offset := ankle - hip
+	var distance := offset.length()
+	if distance > max_reach:
+		return hip + offset.normalized() * max_reach
+	return ankle
 
 func _update_leg_segment(leg: MeshInstance3D, hip: Vector3, ankle: Vector3) -> void:
 	if leg == null:
