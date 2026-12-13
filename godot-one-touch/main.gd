@@ -17,6 +17,8 @@ var right_kick_cooldown := 0.0
 var score := 0
 var match_time := 180.0
 var goalkeeper: AnimatableBody3D
+var opponent_player: AnimatableBody3D
+var opponent_kick_cooldown := 0.0
 var score_label: Label3D
 var xr_active := false
 var xr_origin: XROrigin3D
@@ -53,6 +55,7 @@ func _ready() -> void:
 	_build_player_rig()
 	_build_ball()
 	_build_goalkeeper()
+	_build_opponent_player()
 	_build_scoreboard()
 	_build_vr_menu()
 	# Force the avatar, starting kit and menu into their initial spawned state.
@@ -512,6 +515,43 @@ func _build_goalkeeper() -> void:
 	goalkeeper.add_child(right_arm)
 	add_child(goalkeeper)
 
+func _build_opponent_player() -> void:
+	opponent_player = AnimatableBody3D.new()
+	opponent_player.name = "AIOutfieldOpponent"
+	opponent_player.position = Vector3(0.0, 0.0, -7.0)
+	var collision := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.32
+	shape.height = 1.65
+	collision.shape = shape
+	collision.position.y = 0.83
+	opponent_player.add_child(collision)
+	var shirt := _capsule_visual(Vector3(0.0, 0.92, 0.0), Vector3(0.62, 1.05, 0.62), Color(0.78, 0.08, 0.10))
+	opponent_player.add_child(shirt)
+	var head := _sphere_visual(Vector3(0.0, 1.65, 0.0), 0.16, Color(0.68, 0.48, 0.34))
+	opponent_player.add_child(head)
+	var left_leg_mesh := _capsule_visual(Vector3(-0.14, 0.28, 0.0), Vector3(0.16, 0.62, 0.16), Color(0.08, 0.08, 0.1))
+	opponent_player.add_child(left_leg_mesh)
+	var right_leg_mesh := _capsule_visual(Vector3(0.14, 0.28, 0.0), Vector3(0.16, 0.62, 0.16), Color(0.08, 0.08, 0.1))
+	opponent_player.add_child(right_leg_mesh)
+	add_child(opponent_player)
+
+func _update_opponent_player(delta: float) -> void:
+	if opponent_player == null or ball == null or match_time <= 0.0:
+		return
+	opponent_kick_cooldown = maxf(0.0, opponent_kick_cooldown - delta)
+	var target := Vector3(clampf(ball.global_position.x, -FIELD_WIDTH * 0.42, FIELD_WIDTH * 0.42), 0.0, clampf(ball.global_position.z + 1.0, -10.0, 10.0))
+	var distance := opponent_player.global_position.distance_to(target)
+	var speed := 2.25 if distance > 1.0 else 0.8
+	opponent_player.global_position = opponent_player.global_position.move_toward(target, speed * delta)
+	var look_target := Vector3(ball.global_position.x, opponent_player.global_position.y, ball.global_position.z)
+	if opponent_player.global_position.distance_to(look_target) > 0.05:
+		opponent_player.look_at(look_target, Vector3.UP)
+	if opponent_player.global_position.distance_to(ball.global_position) < 0.78 and opponent_kick_cooldown <= 0.0:
+		var shot := Vector3(-ball.global_position.x * 0.18, 0.16, 1.0).normalized()
+		ball.apply_central_impulse(shot * 3.2)
+		opponent_kick_cooldown = 1.4
+
 func _update_goalkeeper(delta: float) -> void:
 	if goalkeeper == null or ball == null:
 		return
@@ -555,6 +595,7 @@ func _process(delta: float) -> void:
 	_handle_vr_controls(delta)
 	_update_legs_from_player_motion(delta)
 	_update_goalkeeper(delta)
+	_update_opponent_player(delta)
 	if not menu_open and match_time > 0.0:
 		match_time = maxf(0.0, match_time - delta)
 		if score_label:
