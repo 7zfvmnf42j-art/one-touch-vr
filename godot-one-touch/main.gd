@@ -100,7 +100,7 @@ func _build_stadium() -> void:
 		add_child(stripe_mesh)
 	# Penalty areas and six-yard boxes.
 	for end in [-1.0, 1.0]:
-		var goal_line_z := end * (FIELD_LENGTH / 2.0 - 0.05)
+		var goal_line_z: float = end * (FIELD_LENGTH / 2.0 - 0.05)
 		_add_pitch_line(Vector3(0.0, 0.012, end * 10.2), Vector3(10.8, 0.018, 0.045))
 		_add_pitch_line(Vector3(-5.4, 0.012, end * 12.6), Vector3(0.045, 0.018, 4.8))
 		_add_pitch_line(Vector3(5.4, 0.012, end * 12.6), Vector3(0.045, 0.018, 4.8))
