@@ -5,10 +5,14 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Classic Match Ball", "Neon Volt Ball", "Gold Pro Ball", "Street Black Ball", "Red Boots", "Gold Boots", "START TRAINING"]
+const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Classic Match Ball", "Neon Volt Ball", "Gold Pro Ball", "Street Black Ball", "Red Boots", "Gold Boots", "Stadium: Day", "Stadium: Night", "Stadium: Sunset", "START TRAINING"]
 
 var ball: RigidBody3D
 var ball_visual: MeshInstance3D
+var pitch_material: StandardMaterial3D
+var stand_materials: Array[StandardMaterial3D] = []
+var stadium_environment: Environment
+var stadium_sun: DirectionalLight3D
 var left_controller: XRController3D
 var right_controller: XRController3D
 var previous_left := Vector3.ZERO
@@ -95,6 +99,7 @@ func _build_stadium() -> void:
 	_build_goal(Vector3(0, 0, FIELD_LENGTH / 2.0 - 0.65))
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
+	stadium_environment = env
 	env.background_mode = Environment.BG_SKY
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.72, 0.78, 0.85)
@@ -102,6 +107,7 @@ func _build_stadium() -> void:
 	world_env.environment = env
 	add_child(world_env)
 	var sun := DirectionalLight3D.new()
+	stadium_sun = sun
 	sun.rotation_degrees = Vector3(-55, -25, 0)
 	sun.light_energy = 1.15
 	add_child(sun)
@@ -309,7 +315,27 @@ func _apply_selected_item() -> void:
 			if foot:
 				var boot_mat := foot.material_override as StandardMaterial3D
 				boot_mat.albedo_color = boot_tint
+	elif equipped_item >= 13 and equipped_item <= 15:
+		_apply_stadium_theme(equipped_item - 13)
 	_update_menu_text()
+
+
+func _apply_stadium_theme(theme_index: int) -> void:
+	var pitch_colors := [Color(0.08, 0.34, 0.13), Color(0.025, 0.12, 0.075), Color(0.22, 0.20, 0.12)]
+	var stand_colors := [Color(0.82, 0.10, 0.12), Color(0.10, 0.22, 0.62), Color(0.88, 0.43, 0.08)]
+	var sky_colors := [Color(0.40, 0.62, 0.86), Color(0.012, 0.025, 0.075), Color(0.78, 0.31, 0.12)]
+	if pitch_material:
+		pitch_material.albedo_color = pitch_colors[clampi(theme_index, 0, 2)]
+	for mat in stand_materials:
+		if mat:
+			mat.albedo_color = stand_colors[clampi(theme_index, 0, 2)]
+	if stadium_environment:
+		stadium_environment.background_mode = Environment.BG_COLOR
+		stadium_environment.background_color = sky_colors[clampi(theme_index, 0, 2)]
+		stadium_environment.ambient_light_color = Color(0.68, 0.73, 0.82) if theme_index == 0 else (Color(0.20, 0.28, 0.48) if theme_index == 1 else Color(0.92, 0.58, 0.36))
+	if stadium_sun:
+		stadium_sun.light_energy = [1.15, 0.48, 0.82][clampi(theme_index, 0, 2)]
+
 
 func _apply_ball_skin(skin_index: int) -> void:
 	if ball_visual == null:
@@ -600,6 +626,10 @@ func _add_box_visual(parent: Node3D, size: Vector3, tint: Color) -> void:
 	mat.albedo_color = tint
 	mat.roughness = 0.82
 	mesh_instance.material_override = mat
+	if parent.name == "Pitch":
+		pitch_material = mat
+	elif parent.name.contains("Seats"):
+		stand_materials.append(mat)
 	parent.add_child(mesh_instance)
 
 func _add_pitch_line(at: Vector3, size: Vector3) -> void:
