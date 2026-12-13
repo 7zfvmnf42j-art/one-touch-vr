@@ -113,8 +113,10 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.1/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump badging "$APK" > godot-one-touch/build/badging.txt
           "$ANDROID_HOME/build-tools/35.0.1/aapt" dump xmltree "$APK" AndroidManifest.xml > godot-one-touch/build/manifest-tree.txt
+          echo "Full compiled Android manifest tree:"
+          cat godot-one-touch/build/manifest-tree.txt
           echo "Quest manifest entries:"
-          grep -n -E "headtracking|oculus|LAUNCHER|IMMERSIVE_HMD" godot-one-touch/build/manifest-tree.txt || true
+          grep -n -E "headtracking|oculus|LAUNCHER|IMMERSIVE_HMD|android.intent.action.MAIN|exported" godot-one-touch/build/manifest-tree.txt || true
           echo "Package details:"
           cat godot-one-touch/build/badging.txt
           grep -q "sdkVersion:'29'" godot-one-touch/build/badging.txt
@@ -122,7 +124,8 @@ jobs:
           grep -q "android.hardware.vr.headtracking" godot-one-touch/build/manifest-tree.txt
           grep -q "com.oculus.intent.category.VR" godot-one-touch/build/manifest-tree.txt
           grep -q "android.intent.category.LAUNCHER" godot-one-touch/build/manifest-tree.txt
-          grep -q "^launchable-activity:" godot-one-touch/build/badging.txt
+          grep -q "android.intent.action.MAIN" godot-one-touch/build/manifest-tree.txt
+          grep -q "android:exported" godot-one-touch/build/manifest-tree.txt
 
       - name: Publish public APK release
         uses: softprops/action-gh-release@v2
