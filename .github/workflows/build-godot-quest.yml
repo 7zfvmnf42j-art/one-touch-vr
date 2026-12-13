@@ -39,6 +39,15 @@ jobs:
           use-dotnet: false
           include-templates: true
 
+      - name: Install Talo Godot plugin 1.0.0
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch 1.0.0 https://github.com/TaloDev/godot.git /tmp/talo-godot
+          mkdir -p godot-one-touch/addons/talo
+          cp -a /tmp/talo-godot/addons/talo/. godot-one-touch/addons/talo/
+          test -f godot-one-touch/addons/talo/plugin.cfg
+          grep -q 'version="1.0.0"' godot-one-touch/addons/talo/plugin.cfg
+
       - name: Restore stable Android debug signing key
         id: signing-key-cache
         uses: actions/cache@v4
@@ -101,7 +110,7 @@ jobs:
           test -f "$TEMPLATE"
           rm -rf godot-one-touch/android
           mkdir -p godot-one-touch/android/build
-          printf '%s\n' '4.6.2.stable' > godot-one-touch/android/.build_version
+          printf '%s\\n' '4.6.2.stable' > godot-one-touch/android/.build_version
           : > godot-one-touch/android/build/.gdignore
           unzip -q "$TEMPLATE" -d godot-one-touch/android/build
           test -f godot-one-touch/android/android/build.gradle || test -f godot-one-touch/android/build/build.gradle
