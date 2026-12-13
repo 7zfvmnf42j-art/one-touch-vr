@@ -1,27 +1,27 @@
 # Building the ONE TOUCH Quest APK
 
-The APK workflow uses Unity 6.0.40f1 and GameCI. A successful build requires a valid Unity Personal licence.
+The current native Quest project is `godot-one-touch/`. The build is handled by GitHub Actions using Godot 4.6.2, Java 17 and the Android SDK.
 
-## One-time Unity Personal setup
+## Build
 
-1. On a computer with Unity Hub installed, sign in to the Unity account that will be used for CI.
-2. In Unity Hub, open Preferences/Settings > Licences, choose Add, then Get a free Personal licence.
-3. Locate the generated `Unity_lic.ulf` file:
-   - Windows: `C:\\ProgramData\\Unity\\Unity_lic.ulf`
-   - macOS: `/Library/Application Support/Unity/Unity_lic.ulf`
-   - Linux: `~/.local/share/unity3d/Unity/Unity_lic.ulf`
-4. In this GitHub repository, open Settings > Secrets and variables > Actions and add:
-   - `UNITY_LICENSE`: the complete contents of `Unity_lic.ulf`
-   - `UNITY_EMAIL`: the Unity account email
-   - `UNITY_PASSWORD`: the Unity account password
-5. Keep these values private. Never commit the licence file or credentials to the repository.
+1. Open the repository's **Actions** tab.
+2. Select **Build One Touch Quest APK**.
+3. Run the workflow on the `main` branch.
+4. Wait for every step to pass.
+5. Download the `One-Touch-Quest3S-APK` artifact from the completed run, or use the APK attached to the matching `quest-build-N` release.
 
-## Run the build
+No Unity account, Unity licence file, or Unity secrets are required for this build.
 
-Open Actions > Build ONE TOUCH Quest APK > Run workflow. When it succeeds, open the run and download the `ONE-TOUCH-Quest-APK` artifact. The APK has not been built until that artifact exists.
+## What the workflow checks
 
-## Licence check
+- The Godot project and Quest manifest export plugin load.
+- The main scene starts in a headless smoke test.
+- The APK is a valid ZIP archive and has a valid Android signature.
+- The APK contains the arm64 OpenXR loader.
+- The final APK manifest contains the Meta Quest VR category and a launcher activity.
 
-The `Unity licence setup check` workflow only checks whether the three required GitHub secrets are present. It does not create a licence file. The old automated activation-file action was retired, so the repository no longer calls it.
+## Important testing limit
 
-Official instructions: https://game.ci/docs/github/activation/
+A successful workflow proves the automated packaging checks passed. It cannot test the app on a physical Quest 3S. The first real-headset test must still confirm that the app opens in VR, tracking works, and the controllers respond correctly.
+
+The current project is a small training prototype. Multiplayer, career mode, 11v11 teams and the planned creator systems are not implemented yet.
