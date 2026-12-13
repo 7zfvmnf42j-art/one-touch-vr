@@ -17,18 +17,19 @@ The Quest game is an Android APK. It does not run in a web browser and does not 
 
 This is an early playable-demo foundation, not the finished game. Online player movement, live ball synchronisation, 11v11 matches, career mode, AI teammates/opponents, a full shop backend and creator AI are not implemented yet.
 
-## Firebase lobby backend foundation
+## Talo online services integration
 
-The native Godot project now includes `firebase_backend.gd`, registered as the `FirebaseBackend` autoload. It provides REST helpers for creating, reading, listing, joining and leaving lobby records in Firebase Realtime Database.
+The native Godot project is configured to load the **Talo Godot plugin 1.0.0**, installed by the Quest build workflow from the official Talo repository. Version 1.0.0 is selected for the project's Godot 4.6.2 toolchain.
 
-Before it can connect, configure these project settings in Godot:
+Talo can provide player authentication, presence, relationships, channels and real-time socket messaging. This is a backend foundation for accounts, friends and match-room communication. It does **not** automatically synchronise VR player transforms or authoritative ball physics, and it does not guarantee 5,000 simultaneous players.
 
-- `one_touch/firebase_database_url` — the HTTPS URL of your Firebase Realtime Database.
-- `one_touch/firebase_auth_token` — a valid Firebase ID token if your database rules require authentication.
+**Setup still required:** create a Talo game in the Talo dashboard and provide its game access key through a secure build configuration. Do not commit access keys, passwords or verification secrets to this repository. Until the game key is configured, Talo services will not authenticate players or connect online. The game currently does not have a completed in-headset Talo login/lobby interface or real-time VR movement replication.
 
-**Security:** do not make the database publicly writable. Set Firebase Realtime Database rules so users can only read/write the lobby records they are authorised to access. Never put a Firebase service-account key in the Quest app.
+Official Talo documentation: https://docs.trytalo.com/1.x
 
-**Important limitations:** this is lobby metadata plumbing only. It does not yet provide player accounts, token refresh, a public matchmaking UI, dedicated match servers, real-time player/ball movement, or a 5,000-concurrent-player guarantee. Firebase Realtime Database is not being used to stream VR physics. A separate real-time match networking/server layer is still required.
+## Firebase lobby backend foundation (legacy / not used for real-time gameplay)
+
+The native Godot project also includes `firebase_backend.gd`, a REST helper for Firebase Realtime Database lobby metadata. It is retained for reference but is not the chosen account/multiplayer service. Firebase Realtime Database is not being used to stream VR physics.
 
 ## Build the standalone Quest APK
 
@@ -36,7 +37,7 @@ The active Quest APK workflow is:
 
 `.github/workflows/build-godot-quest.yml`
 
-It builds the native Godot project for Android/Meta Quest using Godot 4.6.2, Java 17 and the Android SDK. No browser or website is involved in launching the game.
+It builds the native Godot project for Android/Meta Quest using Godot 4.6.2, Java 17 and the Android SDK. The workflow downloads the pinned Talo Godot plugin 1.0.0 before importing the project.
 
 The workflow checks project loading, a headless scene smoke test, APK archive integrity and signing, ARM64 OpenXR loader inclusion, and Quest VR manifest entries.
 
@@ -45,7 +46,7 @@ A green GitHub build confirms automated packaging checks passed. It does **not**
 ## Repository layout
 
 - `godot-one-touch/` — the actual native Quest game.
-- `godot-one-touch/firebase_backend.gd` — Firebase Realtime Database lobby helper.
+- `godot-one-touch/firebase_backend.gd` — retained Firebase lobby helper (not the chosen online service).
 - `godot-one-touch/addons/quest_manifest/` — Quest-specific Android manifest export plugin.
 - `Assets/`, `Packages/`, `ProjectSettings/` — older Unity experiment retained as legacy source; not used by the current APK workflow.
 - `discord-cc-bot/` — separate Discord creator-application bot project.
