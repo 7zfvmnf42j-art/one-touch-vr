@@ -15,6 +15,8 @@ var previous_right := Vector3.ZERO
 var left_kick_cooldown := 0.0
 var right_kick_cooldown := 0.0
 var score := 0
+var match_time := 180.0
+var goalkeeper: AnimatableBody3D
 var score_label: Label3D
 var xr_active := false
 var xr_origin: XROrigin3D
@@ -50,6 +52,7 @@ func _ready() -> void:
 	_build_stadium()
 	_build_player_rig()
 	_build_ball()
+	_build_goalkeeper()
 	_build_scoreboard()
 	_build_vr_menu()
 	# Force the avatar, starting kit and menu into their initial spawned state.
@@ -57,9 +60,12 @@ func _ready() -> void:
 		avatar_root.visible = true
 	_update_avatar_attachment()
 	_apply_selected_item()
-	menu_open = true
+	# Start directly in the football match; the shop is optional, not the launch screen.
+	menu_open = false
 	if vr_menu:
-		vr_menu.visible = true
+		vr_menu.visible = false
+	if score_label:
+		score_label.text = "ONE TOUCH  |  MATCH\nYOU  0 - 0  OPPONENT\n03:00  |  Move: left stick\nKick: swing either foot with trigger"
 
 func _setup_xr() -> void:
 	var xr := XRServer.find_interface("OpenXR")
@@ -432,6 +438,35 @@ func _build_ball() -> void:
 	physics.friction = 0.55
 	ball.physics_material_override = physics
 
+func _build_goalkeeper() -> void:
+	goalkeeper = AnimatableBody3D.new()
+	goalkeeper.name = "OppositionGoalkeeper"
+	goalkeeper.position = Vector3(0.0, 0.0, -14.05)
+	var collision := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.43
+	shape.height = 1.85
+	collision.shape = shape
+	collision.position.y = 0.95
+	goalkeeper.add_child(collision)
+	var body := _capsule_visual(Vector3(0.0, 1.0, 0.0), Vector3(0.72, 1.55, 0.72), Color(0.92, 0.72, 0.06))
+	goalkeeper.add_child(body)
+	var head := _sphere_visual(Vector3(0.0, 1.92, 0.0), 0.19, Color(0.68, 0.48, 0.34))
+	goalkeeper.add_child(head)
+	var left_arm := _capsule_visual(Vector3(-0.43, 1.12, 0.0), Vector3(0.18, 0.82, 0.18), Color(0.92, 0.72, 0.06))
+	left_arm.rotation.z = -0.45
+	goalkeeper.add_child(left_arm)
+	var right_arm := _capsule_visual(Vector3(0.43, 1.12, 0.0), Vector3(0.18, 0.82, 0.18), Color(0.92, 0.72, 0.06))
+	right_arm.rotation.z = 0.45
+	goalkeeper.add_child(right_arm)
+	add_child(goalkeeper)
+
+func _update_goalkeeper(delta: float) -> void:
+	if goalkeeper == null or ball == null:
+		return
+	var target_x := clampf(ball.global_position.x, -3.0, 3.0) if ball.global_position.z < -5.0 else 0.0
+	goalkeeper.position.x = move_toward(goalkeeper.position.x, target_x, 4.2 * delta)
+
 func _build_scoreboard() -> void:
 	score_label = Label3D.new()
 	score_label.text = "ONE TOUCH  |  TRAINING\nGOALS: 0\nLeft stick: move  |  Options: menu"
@@ -462,12 +497,19 @@ func _physics_process(delta: float) -> void:
 	if absf(ball.position.z) > FIELD_LENGTH / 2.0 - 0.65 and absf(ball.position.x) < 3.54 and ball.position.y < 2.29:
 		if ball.linear_velocity.length() > 0.5:
 			score += 1
-			score_label.text = "ONE TOUCH  |  TRAINING\nGOALS: %d\nNice finish!" % score
+			score_label.text = "ONE TOUCH  |  MATCH\nYOU  %d - 0  OPPONENT\nGOAL!" % score
 			_reset_ball()
 
 func _process(delta: float) -> void:
 	_handle_vr_controls(delta)
 	_update_legs_from_player_motion(delta)
+	_update_goalkeeper(delta)
+	if not menu_open and match_time > 0.0:
+		match_time = maxf(0.0, match_time - delta)
+		if score_label:
+			score_label.text = "ONE TOUCH  |  MATCH\nYOU  %d - 0  OPPONENT\n%02d:%02d\nMove: left stick  |  Turn: right stick\nSwing foot + squeeze trigger to shoot" % [score, int(match_time) / 60, int(match_time) % 60]
+		if match_time <= 0.0:
+			score_label.text = "FULL TIME\nYOU  %d - 0  OPPONENT\nPress A/B to open the menu" % score
 
 func _update_legs_from_player_motion(delta: float) -> void:
 	if xr_camera == null:
