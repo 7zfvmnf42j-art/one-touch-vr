@@ -23,6 +23,8 @@ var score := 0
 var opponent_score := 0
 var match_active := true
 var goal_cooldown := 0.0
+var opponent_kick_cooldown := 0.0
+var previous_ball_position := BALL_START
 var match_time := 180.0
 var game_mode := 0
 var shots_taken := 0
@@ -553,8 +555,10 @@ func _build_ball() -> void:
 	ball.name = "Football"
 	ball.position = BALL_START
 	ball.mass = 0.43
-	ball.linear_damp = 0.12
-	ball.angular_damp = 0.08
+	# Keep the ball lively without making it skate forever. Rolling friction
+	# comes from the contact material; modest damping handles residual motion.
+	ball.linear_damp = 0.045
+	ball.angular_damp = 0.045
 	ball.continuous_cd = true
 	var shape := SphereShape3D.new()
 	shape.radius = 0.11
@@ -573,9 +577,10 @@ func _build_ball() -> void:
 	ball.add_child(ball_visual)
 	add_child(ball)
 	var physics := PhysicsMaterial.new()
-	physics.bounce = 0.48
-	physics.friction = 0.55
+	physics.bounce = 0.52
+	physics.friction = 0.36
 	ball.physics_material_override = physics
+	previous_ball_position = ball.global_position
 
 func _build_goalkeeper() -> void:
 	goalkeeper = AnimatableBody3D.new()
@@ -603,8 +608,16 @@ func _build_goalkeeper() -> void:
 func _update_goalkeeper(delta: float) -> void:
 	if goalkeeper == null or ball == null:
 		return
-	var target_x := clampf(ball.global_position.x, -3.0, 3.0) if ball.global_position.z < -5.0 else 0.0
-	goalkeeper.position.x = move_toward(goalkeeper.position.x, target_x, 4.2 * delta)
+	var target_x := 0.0
+	if ball.global_position.z < -5.0:
+		target_x = clampf(ball.global_position.x, -3.0, 3.0)
+		# Read the ball's current travel and move toward where it will reach
+		# the goal line, rather than simply following its present position.
+		if ball.linear_velocity.z < -0.1:
+			var goal_plane := -FIELD_LENGTH / 2.0 + 0.65
+			var eta := clampf((goal_plane - ball.global_position.z) / ball.linear_velocity.z, 0.0, 0.8)
+			target_x = clampf(ball.global_position.x + ball.linear_velocity.x * eta, -3.0, 3.0)
+	goalkeeper.position.x = move_toward(goalkeeper.position.x, target_x, 6.0 * delta)
 
 func _build_opponent() -> void:
 	opponent = CharacterBody3D.new()
@@ -625,6 +638,7 @@ func _build_opponent() -> void:
 func _update_opponent(delta: float) -> void:
 	if opponent == null or ball == null or not match_active or menu_open:
 		return
+	opponent_kick_cooldown = maxf(0.0, opponent_kick_cooldown - delta)
 	var target := ball.global_position
 	target.y = 0.0
 	var here := opponent.global_position
@@ -635,9 +649,10 @@ func _update_opponent(delta: float) -> void:
 	else:
 		opponent.velocity = Vector3.ZERO
 	opponent.move_and_slide()
-	if opponent.global_position.distance_to(ball.global_position) < 0.72 and ball.global_position.y < 0.65:
-		var toward_goal := Vector3(0.0, 0.0, 1.0)
-		ball.apply_central_impulse((toward_goal + Vector3.UP * 0.12) * 1.8)
+	if opponent_kick_cooldown <= 0.0 and opponent.global_position.distance_to(ball.global_position) < 0.72 and ball.global_position.y < 0.65:
+		var toward_goal := (Vector3(0.0, 0.0, FIELD_LENGTH / 2.0) - ball.global_position).normalized()
+		ball.apply_central_impulse((toward_goal + Vector3.UP * 0.10) * 1.75)
+		opponent_kick_cooldown = 0.9
 
 func _build_scoreboard() -> void:
 	score_label = Label3D.new()
@@ -664,20 +679,14 @@ func _physics_process(delta: float) -> void:
 		previous_left = left_foot_visual.global_position
 	if right_foot_visual:
 		previous_right = right_foot_visual.global_position
-	goal_cooldown = maxf(0.0, goal_cooldown - get_physics_process_delta_time())
-	if ball.position.y < -3.0:
+	goal_cooldown = maxf(0.0, goal_cooldown - delta)
+	_apply_ball_aerodynamics()
+	if ball.global_position.y < -3.0:
 		_reset_ball()
-	if goal_cooldown <= 0.0 and absf(ball.position.x) < 3.54 and ball.position.y < 2.29 and absf(ball.position.z) > FIELD_LENGTH / 2.0 - 0.65:
-		if ball.linear_velocity.length() > 0.5:
-			if ball.position.z < 0.0:
-				score += 1
-			else:
-				opponent_score += 1
-			_reset_ball()
-			goal_cooldown = 1.2
-			if opponent:
-				opponent.global_position = Vector3(0.0, 0.0, -4.0)
-			_update_scoreboard_text()
+	else:
+		_check_goal_crossing()
+	if absf(ball.global_position.x) > FIELD_WIDTH / 2.0 + 3.0 or absf(ball.global_position.z) > FIELD_LENGTH / 2.0 + 4.0:
+		_reset_ball()
 
 func _process(delta: float) -> void:
 	_handle_vr_controls(delta)
@@ -700,9 +709,9 @@ func _update_scoreboard_text() -> void:
 	elif game_mode == 3:
 		score_label.text = "ONE TOUCH | MATCH\nYOU %d - %d OPPONENT\nTIME: %02d:%02d" % [score, opponent_score, int(match_time) / 60, int(match_time) % 60]
 	elif game_mode == 2:
-		score_label.text = "ONE TOUCH | KEEPER PRACTICE\\nSAVES: %d\\nShoot towards the goal to test the keeper." % saves_made
+		score_label.text = "ONE TOUCH | KEEPER PRACTICE\nSAVES: %d\nShoot towards the goal to test the keeper." % saves_made
 	else:
-		score_label.text = "ONE TOUCH | FREE TRAINING\\nGOALS: %d\\nMove: left stick | Turn: right stick\\nSwing foot + squeeze trigger to shoot." % score
+		score_label.text = "ONE TOUCH | FREE TRAINING\nGOALS: %d\nMove: left stick | Turn: right stick\nSwing foot + squeeze trigger to shoot." % score
 
 func _update_legs_from_player_motion(delta: float) -> void:
 	if xr_camera == null:
@@ -732,16 +741,62 @@ func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRCont
 	var velocity := (current - previous) / maxf(get_physics_process_delta_time(), 0.001)
 	var offset := ball.global_position - current
 	if offset.length() < 0.48 and velocity.length() > 0.55:
-		var impulse := velocity.normalized() * clampf(velocity.length() * 0.48, 1.2, 8.0)
-		impulse.y = maxf(impulse.y, 0.35)
+		var kick_strength := clampf(velocity.length() * 0.42, 0.8, 4.8)
+		var impulse := velocity.normalized() * kick_strength
+		impulse.y = maxf(impulse.y, 0.38)
 		ball.apply_central_impulse(impulse)
+		# Off-centre contact adds sidespin/topspin so shots can bend in flight.
+		var side_spin := clampf(-offset.x * kick_strength * 3.0, -1.25, 1.25)
+		var back_spin := clampf(offset.y * kick_strength * 2.0, -0.85, 0.85)
+		ball.apply_torque_impulse(Vector3(back_spin, side_spin, 0.0))
+		if game_mode == 1 or game_mode == 3:
+			shots_taken += 1
 		return true
 	return false
+
+func _apply_ball_aerodynamics() -> void:
+	if ball == null:
+		return
+	# A small Magnus force makes sidespin visibly curve the ball. The force is
+	# capped to keep the effect controllable and suitable for standalone VR.
+	if ball.linear_velocity.length() > 0.25 and ball.angular_velocity.length() > 0.1:
+		var magnus_force := ball.angular_velocity.cross(ball.linear_velocity) * 0.006
+		if magnus_force.length() > 0.9:
+			magnus_force = magnus_force.normalized() * 0.9
+		ball.apply_central_force(magnus_force)
+
+func _check_goal_crossing() -> void:
+	var current := ball.global_position
+	if goal_cooldown > 0.0:
+		previous_ball_position = current
+		return
+	var goal_line := FIELD_LENGTH / 2.0 - 0.65
+	var player_goal_crossed := previous_ball_position.z > -goal_line and current.z <= -goal_line
+	var own_goal_crossed := previous_ball_position.z < goal_line and current.z >= goal_line
+	if player_goal_crossed or own_goal_crossed:
+		var plane_z := -goal_line if player_goal_crossed else goal_line
+		var travel_z := current.z - previous_ball_position.z
+		var fraction := (plane_z - previous_ball_position.z) / travel_z if absf(travel_z) > 0.0001 else 0.0
+		var crossing := previous_ball_position.lerp(current, clampf(fraction, 0.0, 1.0))
+		# Score only if the whole ball passes between the posts and below the bar.
+		if absf(crossing.x) <= 3.54 and crossing.y >= 0.11 and crossing.y <= 2.29:
+			if player_goal_crossed:
+				score += 1
+			else:
+				opponent_score += 1
+			_reset_ball()
+			goal_cooldown = 1.2
+			if opponent:
+				opponent.global_position = Vector3(0.0, 0.0, -4.0)
+			_update_scoreboard_text()
+			return
+	previous_ball_position = current
 
 func _reset_ball() -> void:
 	ball.global_position = BALL_START
 	ball.linear_velocity = Vector3.ZERO
 	ball.angular_velocity = Vector3.ZERO
+	previous_ball_position = BALL_START
 
 func _box_body(node_name: String, size: Vector3, at: Vector3, _tint: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
