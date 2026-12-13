@@ -48,6 +48,25 @@ jobs:
           test -f godot-one-touch/addons/talo/plugin.cfg
           grep -q 'version="1.0.0"' godot-one-touch/addons/talo/plugin.cfg
 
+      - name: Configure Talo access key when supplied
+        if: ${{ secrets.TALO_ACCESS_KEY != '' }}
+        env:
+          TALO_ACCESS_KEY: ${{ secrets.TALO_ACCESS_KEY }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          path = Path("godot-one-touch/addons/talo/settings.cfg")
+          path.write_text(
+              "access_key=" + json.dumps(os.environ["TALO_ACCESS_KEY"]) + "\\n"
+              + 'api_url="https://api.trytalo.com"\\n'
+              + 'auto_connect_socket=false\\n'
+              + '[player_auth]\\n'
+              + 'auto_start_session=false\\n',
+              encoding="utf-8"
+          )
+          PY
+
       - name: Restore stable Android debug signing key
         id: signing-key-cache
         uses: actions/cache@v4
