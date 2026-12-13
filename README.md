@@ -14,6 +14,10 @@ The Quest game is an Android APK. It does not run in a web browser and does not 
 - Left-stick movement and right-stick turning
 - Trigger-held foot kicks
 - In-headset player/shop menu and score display
+- Four selectable football finishes (classic, neon, gold and street)
+- Additional boot colour cosmetics
+- Three selectable stadium lighting/colour themes (day, night and sunset)
+- Pitch markings including penalty areas, six-yard boxes and a centre circle
 
 This is an early playable-demo foundation, not the finished game. Online player movement, live ball synchronisation, 11v11 matches, career mode, AI teammates/opponents, a full shop backend and creator AI are not implemented yet.
 
