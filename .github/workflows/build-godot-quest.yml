@@ -166,62 +166,38 @@ jobs:
               activities = [activity]
               print("Added Godot launcher activity because the source template had none.")
 
-          main_filters = []
-          launcher_filter = None
-          for activity in activities:
-              for intent_filter in activity:
+          # Put the Quest category on EVERY MAIN intent-filter. Godot's
+          # Android Gradle template can replace the launcher alias during
+          # manifest merging, so patching only one selected filter is fragile.
+          patched_filters = 0
+          for component in activities:
+              for intent_filter in component:
                   if local_name(intent_filter.tag) != "intent-filter":
                       continue
                   actions = {node.get(attr("name")) for node in intent_filter if local_name(node.tag) == "action"}
+                  if "android.intent.action.MAIN" not in actions:
+                      continue
                   categories = {node.get(attr("name")) for node in intent_filter if local_name(node.tag) == "category"}
-                  if "android.intent.action.MAIN" in actions:
-                      main_filters.append(intent_filter)
-                      if "android.intent.category.LAUNCHER" in categories:
-                          launcher_filter = intent_filter
+                  if "android.intent.category.LAUNCHER" not in categories and component is activities[0]:
+                      category = ET.SubElement(intent_filter, "category")
+                      category.set(attr("name"), "android.intent.category.LAUNCHER")
+                  if "com.oculus.intent.category.VR" not in categories:
+                      category = ET.SubElement(intent_filter, "category")
+                      category.set(attr("name"), "com.oculus.intent.category.VR")
+                  patched_filters += 1
 
-          # Godot template variants can expose MAIN without the standard launcher
-          # category. Reuse that MAIN filter where possible; otherwise create a
-          # standard launcher filter on the app's first activity.
-          if launcher_filter is None:
-              if main_filters:
-                  launcher_filter = main_filters[0]
-              else:
-                  launcher_filter = ET.SubElement(activities[0], "intent-filter")
-                  action = ET.SubElement(launcher_filter, "action")
-                  action.set(attr("name"), "android.intent.action.MAIN")
-
-              categories = {node.get(attr("name")) for node in launcher_filter if local_name(node.tag) == "category"}
-              if "android.intent.category.LAUNCHER" not in categories:
-                  category = ET.SubElement(launcher_filter, "category")
-                  category.set(attr("name"), "android.intent.category.LAUNCHER")
-
-          categories = {node.get(attr("name")) for node in launcher_filter if local_name(node.tag) == "category"}
-          if "com.oculus.intent.category.VR" not in categories:
-              category = ET.SubElement(launcher_filter, "category")
-              category.set(attr("name"), "com.oculus.intent.category.VR")
-
-          # Godot's template uses an exported activity-alias as the launcher.
-          # Add a dedicated Quest VR filter to that alias as well, so the VR
-          # category is preserved when Gradle merges the generated manifest.
-          launcher_alias = next((node for node in activities if local_name(node.tag) == "activity-alias" and any(
-              "android.intent.action.MAIN" in {child.get(attr("name")) for child in f if local_name(child.tag) == "action"}
-              for f in node if local_name(f.tag) == "intent-filter"
-          )), None)
-          if launcher_alias is not None:
-              has_quest_filter = any(
-                  local_name(f.tag) == "intent-filter" and
-                  "com.oculus.intent.category.VR" in {child.get(attr("name")) for child in f if local_name(child.tag) == "category"}
-                  for f in launcher_alias
-              )
-              if not has_quest_filter:
-                  quest_filter = ET.SubElement(launcher_alias, "intent-filter")
-                  action = ET.SubElement(quest_filter, "action")
-                  action.set(attr("name"), "android.intent.action.MAIN")
-                  default = ET.SubElement(quest_filter, "category")
-                  default.set(attr("name"), "android.intent.category.DEFAULT")
-                  vr = ET.SubElement(quest_filter, "category")
-                  vr.set(attr("name"), "com.oculus.intent.category.VR")
-                  print("Added a dedicated Quest VR intent-filter to the launcher alias.", flush=True)
+          if patched_filters == 0:
+              # No MAIN filter existed in this template: create the launcher
+              # directly on the first exported activity.
+              intent_filter = ET.SubElement(activities[0], "intent-filter")
+              action = ET.SubElement(intent_filter, "action")
+              action.set(attr("name"), "android.intent.action.MAIN")
+              launcher = ET.SubElement(intent_filter, "category")
+              launcher.set(attr("name"), "android.intent.category.LAUNCHER")
+              vr = ET.SubElement(intent_filter, "category")
+              vr.set(attr("name"), "com.oculus.intent.category.VR")
+              patched_filters = 1
+          print("Quest VR category added to", patched_filters, "MAIN intent filter(s).", flush=True)
 
           print("DEBUG launcher configured; writing manifest", flush=True)
           ET.indent(tree, space="    ")
