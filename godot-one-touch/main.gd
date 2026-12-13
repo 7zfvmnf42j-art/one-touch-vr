@@ -5,9 +5,10 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "START TRAINING"]
+const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Classic Match Ball", "Neon Volt Ball", "Gold Pro Ball", "Street Black Ball", "Red Boots", "Gold Boots", "START TRAINING"]
 
 var ball: RigidBody3D
+var ball_visual: MeshInstance3D
 var left_controller: XRController3D
 var right_controller: XRController3D
 var previous_left := Vector3.ZERO
@@ -285,17 +286,42 @@ func _box_visual_node(size: Vector3, at: Vector3, tint: Color) -> MeshInstance3D
 func _apply_selected_item() -> void:
 	equipped_item = selected_item
 	var kit_colors := [Color(0.08, 0.22, 0.78), Color(0.05, 0.22, 0.9), Color(0.8, 0.06, 0.08), Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.88), Color(0.08, 0.3, 0.82), Color(0.08, 0.22, 0.78)]
-	if avatar_torso:
-		var body_mat := avatar_torso.material_override as StandardMaterial3D
-		body_mat.albedo_color = kit_colors[equipped_item]
-	if shop_preview_torso:
-		var preview_mat := shop_preview_torso.material_override as StandardMaterial3D
-		preview_mat.albedo_color = kit_colors[equipped_item]
-	for foot in [left_foot_visual, right_foot_visual]:
-		if foot:
-			var boot_mat := foot.material_override as StandardMaterial3D
-			boot_mat.albedo_color = kit_colors[equipped_item] if equipped_item >= 3 and equipped_item <= 5 else Color(0.04, 0.04, 0.05)
+	var boot_colors := [Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05), Color(0.04, 0.04, 0.05)]
+	if equipped_item <= 6:
+		if avatar_torso:
+			var body_mat := avatar_torso.material_override as StandardMaterial3D
+			body_mat.albedo_color = kit_colors[equipped_item]
+		if shop_preview_torso:
+			var preview_mat := shop_preview_torso.material_override as StandardMaterial3D
+			preview_mat.albedo_color = kit_colors[equipped_item]
+		for foot in [left_foot_visual, right_foot_visual]:
+			if foot:
+				var boot_mat := foot.material_override as StandardMaterial3D
+				boot_mat.albedo_color = Color(0.04, 0.04, 0.05)
+	elif equipped_item >= 7 and equipped_item <= 10:
+		_apply_ball_skin(equipped_item - 7)
+	elif equipped_item == 11 or equipped_item == 12:
+		var boot_tint := Color(0.88, 0.08, 0.12) if equipped_item == 11 else Color(0.95, 0.68, 0.08)
+		for foot in [left_foot_visual, right_foot_visual]:
+			if foot:
+				var boot_mat := foot.material_override as StandardMaterial3D
+				boot_mat.albedo_color = boot_tint
 	_update_menu_text()
+
+func _apply_ball_skin(skin_index: int) -> void:
+	if ball_visual == null:
+		return
+	var mat := ball_visual.material_override as StandardMaterial3D
+	if mat == null:
+		mat = StandardMaterial3D.new()
+		ball_visual.material_override = mat
+	var ball_colors := [Color(0.96, 0.96, 0.91), Color(0.10, 0.92, 0.82), Color(0.96, 0.70, 0.12), Color(0.08, 0.08, 0.10)]
+	mat.albedo_color = ball_colors[clampi(skin_index, 0, ball_colors.size() - 1)]
+	mat.roughness = 0.38
+	mat.emission_enabled = skin_index == 1
+	if skin_index == 1:
+		mat.emission = Color(0.03, 0.32, 0.28)
+
 
 func _handle_vr_controls(delta: float) -> void:
 	if not xr_active or left_controller == null or right_controller == null:
@@ -422,16 +448,16 @@ func _build_ball() -> void:
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	ball.add_child(collision)
-	var visual := MeshInstance3D.new()
+	ball_visual = MeshInstance3D.new()
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.11
 	sphere.height = 0.22
-	visual.mesh = sphere
+	ball_visual.mesh = sphere
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.96, 0.96, 0.91)
 	mat.roughness = 0.38
-	visual.material_override = mat
-	ball.add_child(visual)
+	ball_visual.material_override = mat
+	ball.add_child(ball_visual)
 	add_child(ball)
 	var physics := PhysicsMaterial.new()
 	physics.bounce = 0.48
