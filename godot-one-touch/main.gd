@@ -254,10 +254,13 @@ func _update_menu_text() -> void:
 		menu_label.text = "ONE TOUCH VR  |  TEAM AI CREATOR\n\nCreate designs for your own team.\nTeam ownership will be required.\n\n%s\n\nSTATUS: %s\n\nAI generation will activate\nafter the secure AI service is connected.\nLEFT STICK: browse\nMENU BUTTON: back / close" % [creator_list, creator_status]
 		return
 	var catalogue := ""
-	for i in range(SHOP_ITEMS.size()):
+	var visible_count := 6
+	var first_visible := clampi(selected_item - 2, 0, maxi(0, SHOP_ITEMS.size() - visible_count))
+	var last_visible := mini(SHOP_ITEMS.size(), first_visible + visible_count)
+	for i in range(first_visible, last_visible):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH VR  |  PLAYER + SHOP\nSelected: %s%s\n\nALL ITEMS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select / equip\nMENU BUTTON: close / open" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH VR  |  PLAYER + SHOP\nSelected: %s%s\n\nITEMS %d-%d OF %d\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select / equip\nMENU BUTTON: close / open" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", first_visible + 1, last_visible, SHOP_ITEMS.size(), catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
