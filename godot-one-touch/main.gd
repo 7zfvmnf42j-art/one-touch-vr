@@ -20,12 +20,19 @@ var previous_right := Vector3.ZERO
 var left_kick_cooldown := 0.0
 var right_kick_cooldown := 0.0
 var score := 0
+var opponent_score := 0
+var match_active := true
+var goal_cooldown := 0.0
 var match_time := 180.0
 var game_mode := 0
 var shots_taken := 0
 var shots_on_target := 0
 var saves_made := 0
 var goalkeeper: AnimatableBody3D
+var opponent: CharacterBody3D
+var opponent_score := 0
+var match_active := true
+var goal_cooldown := 0.0
 var score_label: Label3D
 var xr_active := false
 var xr_origin: XROrigin3D
@@ -62,6 +69,7 @@ func _ready() -> void:
 	_build_player_rig()
 	_build_ball()
 	_build_goalkeeper()
+	_build_opponent()
 	_build_scoreboard()
 	_build_vr_menu()
 	# Force the avatar, starting kit and menu into their initial spawned state.
@@ -578,6 +586,39 @@ func _update_goalkeeper(delta: float) -> void:
 	var target_x := clampf(ball.global_position.x, -3.0, 3.0) if ball.global_position.z < -5.0 else 0.0
 	goalkeeper.position.x = move_toward(goalkeeper.position.x, target_x, 4.2 * delta)
 
+func _build_opponent() -> void:
+	opponent = CharacterBody3D.new()
+	opponent.name = "AIOutfieldOpponent"
+	opponent.position = Vector3(0.0, 0.0, -4.0)
+	var collision := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.34
+	shape.height = 1.65
+	collision.shape = shape
+	collision.position.y = 0.85
+	opponent.add_child(collision)
+	var shirt := _capsule_visual(Vector3(0.0, 0.92, 0.0), Vector3(0.64, 1.12, 0.64), Color(0.78, 0.08, 0.10))
+	opponent.add_child(shirt)
+	opponent.add_child(_sphere_visual(Vector3(0.0, 1.62, 0.0), 0.17, Color(0.66, 0.47, 0.34)))
+	add_child(opponent)
+
+func _update_opponent(delta: float) -> void:
+	if opponent == null or ball == null or not match_active or menu_open:
+		return
+	var target := ball.global_position
+	target.y = 0.0
+	var here := opponent.global_position
+	here.y = 0.0
+	var direction := target - here
+	if direction.length() > 0.65:
+		opponent.velocity = direction.normalized() * 2.15
+	else:
+		opponent.velocity = Vector3.ZERO
+	opponent.move_and_slide()
+	if opponent.global_position.distance_to(ball.global_position) < 0.72 and ball.global_position.y < 0.65:
+		var toward_goal := Vector3(0.0, 0.0, 1.0)
+		ball.apply_central_impulse((toward_goal + Vector3.UP * 0.12) * 1.8)
+
 func _build_scoreboard() -> void:
 	score_label = Label3D.new()
 	score_label.text = "ONE TOUCH  |  TRAINING\nGOALS: 0\nLeft stick: move  |  Options: menu"
@@ -603,24 +644,32 @@ func _physics_process(delta: float) -> void:
 		previous_left = left_foot_visual.global_position
 	if right_foot_visual:
 		previous_right = right_foot_visual.global_position
+	goal_cooldown = maxf(0.0, goal_cooldown - get_physics_process_delta_time())
 	if ball.position.y < -3.0:
 		_reset_ball()
-	if absf(ball.position.z) > FIELD_LENGTH / 2.0 - 0.65 and absf(ball.position.x) < 3.54 and ball.position.y < 2.29:
+	if goal_cooldown <= 0.0 and absf(ball.position.x) < 3.54 and ball.position.y < 2.29 and absf(ball.position.z) > FIELD_LENGTH / 2.0 - 0.65:
 		if ball.linear_velocity.length() > 0.5:
-			score += 1
-			score_label.text = "ONE TOUCH  |  MATCH\nYOU  %d - 0  OPPONENT\nGOAL!" % score
+			if ball.position.z < 0.0:
+				score += 1
+			else:
+				opponent_score += 1
 			_reset_ball()
+			goal_cooldown = 1.2
+			if opponent:
+				opponent.global_position = Vector3(0.0, 0.0, -4.0)
+			_update_scoreboard_text()
 
 func _process(delta: float) -> void:
 	_handle_vr_controls(delta)
 	_update_legs_from_player_motion(delta)
 	_update_goalkeeper(delta)
+	_update_opponent(delta)
 	if not menu_open and match_time > 0.0:
 		match_time = maxf(0.0, match_time - delta)
 		if score_label:
-			score_label.text = "ONE TOUCH  |  MATCH\nYOU  %d - 0  OPPONENT\n%02d:%02d\nMove: left stick  |  Turn: right stick\nSwing foot + squeeze trigger to shoot" % [score, int(match_time) / 60, int(match_time) % 60]
+			score_label.text = "ONE TOUCH  |  MATCH\nYOU  %d - %d  OPPONENT\n%02d:%02d\nBeat the red-shirt opponent and goalkeeper!" % [score, opponent_score, int(match_time) / 60, int(match_time) % 60]
 		if match_time <= 0.0:
-			score_label.text = "FULL TIME\nYOU  %d - 0  OPPONENT\nPress A/B to open the menu" % score
+			score_label.text = "FULL TIME\nYOU  %d - %d  OPPONENT\n%s\nPress A/B to open the menu" % [score, opponent_score, "YOU WIN!" if score > opponent_score else ("DRAW!" if score == opponent_score else "OPPONENT WINS!")]
 
 func _update_scoreboard_text() -> void:
 	if score_label == null:
