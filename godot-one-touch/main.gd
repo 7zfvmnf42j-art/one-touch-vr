@@ -5,7 +5,7 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "START TRAINING"]
+const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "START TRAINING"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -90,6 +90,7 @@ func _build_stadium() -> void:
 	_add_pitch_line(Vector3(FIELD_WIDTH / 2.0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_add_pitch_line(Vector3(0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_build_stands()
+	_build_christmas_decorations()
 	_build_goal(Vector3(0, 0, -FIELD_LENGTH / 2.0 + 0.65))
 	_build_goal(Vector3(0, 0, FIELD_LENGTH / 2.0 - 0.65))
 	var world_env := WorldEnvironment.new()
@@ -104,6 +105,56 @@ func _build_stadium() -> void:
 	sun.rotation_degrees = Vector3(-55, -25, 0)
 	sun.light_energy = 1.15
 	add_child(sun)
+
+func _build_christmas_decorations() -> void:
+	# Lightweight seasonal dressing: keep the playing surface clear and preserve VR performance.
+	for side in [-1.0, 1.0]:
+		for end in [-1.0, 1.0]:
+			var tree := Node3D.new()
+			tree.position = Vector3(side * 12.9, 0.0, end * 17.0)
+			add_child(tree)
+			for tier in range(3):
+				var foliage := MeshInstance3D.new()
+				var cone := CylinderMesh.new()
+				cone.top_radius = 0.0
+				cone.bottom_radius = 0.72 - float(tier) * 0.17
+				cone.height = 1.0
+				foliage.mesh = cone
+				foliage.position.y = 0.55 + float(tier) * 0.52
+				var green := StandardMaterial3D.new()
+				green.albedo_color = Color(0.035, 0.28, 0.12)
+				foliage.material_override = green
+				tree.add_child(foliage)
+			var topper := _sphere_visual(Vector3(0.0, 2.18, 0.0), 0.13, Color(1.0, 0.72, 0.12))
+			tree.add_child(topper)
+			for ornament_index in range(5):
+				var ornament := _sphere_visual(Vector3(sin(float(ornament_index) * 1.25) * 0.48, 0.62 + float(ornament_index) * 0.28, cos(float(ornament_index) * 1.25) * 0.48), 0.075, Color(0.85, 0.08, 0.10) if ornament_index % 2 == 0 else Color(0.95, 0.78, 0.18))
+				tree.add_child(ornament)
+	# Snow is kept above the pitch; no snow collider is added, so ball physics stay unchanged.
+	var snow := GPUParticles3D.new()
+	snow.name = "ChristmasSnowfall"
+	snow.amount = 260
+	snow.lifetime = 7.0
+	snow.position = Vector3(0.0, 7.0, 0.0)
+	snow.visibility_aabb = AABB(Vector3(-22.0, -8.0, -25.0), Vector3(44.0, 18.0, 50.0))
+	var particle_material := ParticleProcessMaterial.new()
+	particle_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+	particle_material.emission_box_extents = Vector3(21.0, 7.0, 24.0)
+	particle_material.direction = Vector3(0.0, -1.0, 0.0)
+	particle_material.spread = 12.0
+	particle_material.initial_velocity_min = 0.35
+	particle_material.initial_velocity_max = 0.8
+	particle_material.gravity = Vector3(0.0, -0.18, 0.0)
+	particle_material.scale_min = 0.018
+	particle_material.scale_max = 0.045
+	snow.process_material = particle_material
+	var snow_mesh := SphereMesh.new()
+	snow_mesh.radius = 0.035
+	snow_mesh.height = 0.07
+	snow_mesh.material = StandardMaterial3D.new()
+	snow_mesh.material.albedo_color = Color(0.92, 0.97, 1.0)
+	snow.draw_pass_1 = snow_mesh
+	add_child(snow)
 
 func _build_stands() -> void:
 	# Four stepped stands form a complete bowl around the pitch.
@@ -256,7 +307,7 @@ func _update_menu_text() -> void:
 	for i in range(SHOP_ITEMS.size()):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH VR  |  PLAYER + SHOP\nSelected: %s%s\n\nALL ITEMS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select / equip\nMENU BUTTON: close / open" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH VR  |  CHRISTMAS EVENT\nSelected: %s%s\n\nALL ITEMS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select / equip\nMENU BUTTON: close / open" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -284,7 +335,7 @@ func _box_visual_node(size: Vector3, at: Vector3, tint: Color) -> MeshInstance3D
 
 func _apply_selected_item() -> void:
 	equipped_item = selected_item
-	var kit_colors := [Color(0.08, 0.22, 0.78), Color(0.05, 0.22, 0.9), Color(0.8, 0.06, 0.08), Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.88), Color(0.08, 0.3, 0.82), Color(0.08, 0.22, 0.78)]
+	var kit_colors := [Color(0.08, 0.22, 0.78), Color(0.05, 0.22, 0.9), Color(0.8, 0.06, 0.08), Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.88), Color(0.08, 0.3, 0.82), Color(0.08, 0.22, 0.78), Color(0.78, 0.035, 0.07), Color(0.035, 0.38, 0.16), Color(0.82, 0.62, 0.12)]
 	if avatar_torso:
 		var body_mat := avatar_torso.material_override as StandardMaterial3D
 		body_mat.albedo_color = kit_colors[equipped_item]
@@ -294,7 +345,7 @@ func _apply_selected_item() -> void:
 	for foot in [left_foot_visual, right_foot_visual]:
 		if foot:
 			var boot_mat := foot.material_override as StandardMaterial3D
-			boot_mat.albedo_color = kit_colors[equipped_item] if equipped_item >= 3 and equipped_item <= 5 else Color(0.04, 0.04, 0.05)
+			boot_mat.albedo_color = kit_colors[equipped_item] if (equipped_item >= 3 and equipped_item <= 5) or equipped_item == 9 else Color(0.04, 0.04, 0.05)
 	_update_menu_text()
 
 func _handle_vr_controls(delta: float) -> void:
