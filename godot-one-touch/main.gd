@@ -879,6 +879,38 @@ func _apply_map_selection(map_name: String) -> void:
 					map_decorations.add_child(topper)
 					var light := _sphere_visual(Vector3(side * 11.4, 1.45, z + 0.2), 0.07, Color(0.9, 0.08, 0.08) if int(absf(z)) % 2 == 0 else Color(0.95, 0.82, 0.18))
 					map_decorations.add_child(light)
+			var snow := GPUParticles3D.new()
+			snow.name = "ChristmasSnowfall"
+			snow.amount = 180
+			snow.lifetime = 6.0
+			snow.position = Vector3(0.0, 6.0, 0.0)
+			snow.visibility_aabb = AABB(Vector3(-14.0, -6.0, -19.0), Vector3(28.0, 14.0, 38.0))
+			var snow_material := ParticleProcessMaterial.new()
+			snow_material.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX
+			snow_material.emission_box_extents = Vector3(13.0, 5.0, 18.0)
+			snow_material.direction = Vector3(0.0, -1.0, 0.0)
+			snow_material.spread = 10.0
+			snow_material.initial_velocity_min = 0.3
+			snow_material.initial_velocity_max = 0.7
+			snow_material.gravity = Vector3(0.0, -0.12, 0.0)
+			snow_material.scale_min = 0.018
+			snow_material.scale_max = 0.04
+			snow.process_material = snow_material
+			map_decorations.add_child(snow)
+	elif map_name == "TRAINING GROUND":
+		# A separate practice layout: equipment lanes and mini-goals replace the stadium dressing.
+		for lane in range(3):
+			var lane_x := -5.0 + float(lane) * 5.0
+			for cone_index in range(5):
+				var cone_z := -7.0 + float(cone_index) * 3.5
+				var cone := _cylinder_visual(Vector3(lane_x + (0.65 if cone_index % 2 == 0 else -0.65), 0.18, cone_z), 0.035, 0.16, 0.36, Color(1.0, 0.32, 0.035))
+				map_decorations.add_child(cone)
+		for goal_z in [-11.0, 11.0]:
+			for post_x in [-1.2, 1.2]:
+				var mini_post := _box_visual_node(Vector3(0.10, 1.35, 0.10), Vector3(post_x, 0.675, goal_z), Color(0.94, 0.95, 0.9))
+				map_decorations.add_child(mini_post)
+			var mini_bar := _box_visual_node(Vector3(2.5, 0.10, 0.10), Vector3(0.0, 1.35, goal_z), Color(0.94, 0.95, 0.9))
+			map_decorations.add_child(mini_bar)
 	menu_notice = "MAP SELECTED: " + active_map + "\nThe selected pitch theme is now active."
 	_update_menu_text()
 
