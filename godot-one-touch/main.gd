@@ -72,6 +72,9 @@ var left_foot_visual: MeshInstance3D
 var right_foot_visual: MeshInstance3D
 var vr_menu: Node3D
 var menu_label: Label3D
+var vr_menu_cards: Array[MeshInstance3D] = []
+var vr_menu_pointer: MeshInstance3D
+var vr_menu_card_items := ["PLAY", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "MULTIPLAYER"]
 var menu_open := false
 var selected_item := 0
 var menu_was_pressed := false
@@ -782,7 +785,7 @@ func _build_vr_menu() -> void:
 	_build_vr_lobby_environment()
 	var panel := MeshInstance3D.new()
 	var panel_mesh := BoxMesh.new()
-	panel_mesh.size = Vector3(2.15, 1.55, 0.04)
+	panel_mesh.size = Vector3(3.25, 2.45, 0.05)
 	panel.mesh = panel_mesh
 	var panel_mat := StandardMaterial3D.new()
 	panel_mat.albedo_color = Color(0.025, 0.045, 0.08, 0.96)
@@ -799,13 +802,14 @@ func _build_vr_menu() -> void:
 	logo.position = Vector3(0.0, 0.31, -0.045)
 	logo.shaded = false
 	vr_menu.add_child(logo)
-	menu_label.position = Vector3(-0.98, -0.24, -0.03)
-	menu_label.font_size = 20
-	menu_label.pixel_size = 0.00125
+	menu_label.position = Vector3(-1.52, -0.18, -0.035)
+	menu_label.font_size = 25
+	menu_label.pixel_size = 0.00145
 	menu_label.modulate = Color(0.95, 0.97, 1.0)
 	menu_label.text = "PLAYER  |  SHOP\n\nPLAYER PREVIEW\nBlue home kit\n\nSHOP ITEMS"
 	vr_menu.add_child(menu_label)
 	_build_shop_preview()
+	_build_physical_menu_cards()
 	_update_menu_text()
 	# Show the menu immediately on entering VR so players are never dropped
 	# into an empty stadium with no way to discover the controls.
@@ -850,6 +854,77 @@ func _build_vr_lobby_environment() -> void:
 	vr_menu.add_child(floor_line)
 	var ceiling_strip := _box_visual_node(Vector3(3.4, 0.035, 0.12), Vector3(0, 1.72, 0.65), Color(0.05, 0.48, 0.82))
 	vr_menu.add_child(ceiling_strip)
+func _build_physical_menu_cards() -> void:
+	# Eight large, physical menu tiles arranged as a two-row VR control deck.
+	var card_positions := [
+		Vector3(-1.12, -0.78, -0.075), Vector3(-0.38, -0.78, -0.075),
+		Vector3(0.36, -0.78, -0.075), Vector3(1.10, -0.78, -0.075),
+		Vector3(-1.12, -1.15, -0.075), Vector3(-0.38, -1.15, -0.075),
+		Vector3(0.36, -1.15, -0.075), Vector3(1.10, -1.15, -0.075)
+	]
+	for i in range(vr_menu_card_items.size()):
+		var card := MeshInstance3D.new()
+		var card_mesh := BoxMesh.new()
+		card_mesh.size = Vector3(0.66, 0.29, 0.045)
+		card.mesh = card_mesh
+		card.position = card_positions[i]
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.055, 0.13, 0.22)
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		card.material_override = mat
+		vr_menu.add_child(card)
+		var text_label := Label3D.new()
+		text_label.text = vr_menu_card_items[i]
+		text_label.font_size = 22
+		text_label.pixel_size = 0.0012
+		text_label.position = Vector3(-0.30, -0.065, -0.03)
+		text_label.modulate = Color(0.96, 0.98, 1.0)
+		card.add_child(text_label)
+		vr_menu_cards.append(card)
+	vr_menu_pointer = MeshInstance3D.new()
+	var pointer_mesh := SphereMesh.new()
+	pointer_mesh.radius = 0.035
+	pointer_mesh.height = 0.07
+	vr_menu_pointer.mesh = pointer_mesh
+	var pointer_mat := StandardMaterial3D.new()
+	pointer_mat.albedo_color = Color(0.15, 0.85, 1.0)
+	pointer_mat.emission_enabled = true
+	pointer_mat.emission = Color(0.05, 0.55, 0.9)
+	vr_menu_pointer.material_override = pointer_mat
+	vr_menu_pointer.visible = false
+	vr_menu.add_child(vr_menu_pointer)
+
+func _update_vr_menu_pointer() -> void:
+	if not menu_open or right_controller == null or vr_menu_cards.is_empty():
+		if vr_menu_pointer:
+			vr_menu_pointer.visible = false
+		return
+	var local_origin := vr_menu.to_local(right_controller.global_position)
+	var local_direction := vr_menu.global_basis.inverse() * (-right_controller.global_transform.basis.z)
+	if absf(local_direction.z) < 0.0001:
+		return
+	var distance := -local_origin.z / local_direction.z
+	if distance <= 0.0:
+		return
+	var hit := local_origin + local_direction * distance
+	vr_menu_pointer.position = Vector3(hit.x, hit.y, -0.11)
+	vr_menu_pointer.visible = hit.x >= -1.45 and hit.x <= 1.45 and hit.y <= -0.58 and hit.y >= -1.36
+	var card_positions := [
+		Vector3(-1.12, -0.78, 0), Vector3(-0.38, -0.78, 0),
+		Vector3(0.36, -0.78, 0), Vector3(1.10, -0.78, 0),
+		Vector3(-1.12, -1.15, 0), Vector3(-0.38, -1.15, 0),
+		Vector3(0.36, -1.15, 0), Vector3(1.10, -1.15, 0)
+	]
+	for i in range(card_positions.size()):
+		var p: Vector3 = card_positions[i]
+		var over := absf(hit.x - p.x) <= 0.34 and absf(hit.y - p.y) <= 0.15
+		var mat := vr_menu_cards[i].material_override as StandardMaterial3D
+		mat.albedo_color = Color(0.08, 0.38, 0.58) if over else Color(0.055, 0.13, 0.22)
+		if over:
+			selected_item = SHOP_ITEMS.find(vr_menu_card_items[i])
+			if selected_item < 0:
+				selected_item = 0
+
 func _build_locker_display() -> void:
 	# Compact 3D changing-room dressing around the floating menu.
 	var locker_body := _box_visual_node(Vector3(0.48, 1.28, 0.30), Vector3(1.18, 0.02, 0.16), Color(0.035, 0.055, 0.09))
@@ -984,7 +1059,7 @@ func _update_menu_text() -> void:
 	for i in range(SHOP_ITEMS.size()):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH  |  PLAYER HUB\nWelcome, %s\nPLAYER ID: %s   RATING: %d\nMAP: %s\nPLAY  |  LOCKER  |  PROFILE\nSETTINGS  |  SHOP  |  TUTORIAL\n\nSELECTED: %s%s\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select\nLOOK AROUND: explore the 3D changing room\nMENU BUTTON: close / open" % [player_name, player_id, profile_rating, active_map, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH  |  PLAYER HUB\nWelcome, %s\nPLAYER ID: %s   RATING: %d\nMAP: %s\nPLAY  |  LOCKER  |  PROFILE\nSETTINGS  |  SHOP  |  TUTORIAL\n\nSELECTED: %s%s\n%s\nPOINT AT A LARGE TILE + SQUEEZE TRIGGER\nLEFT STICK: browse all options\nLOOK AROUND: explore the 3D changing room\nMENU BUTTON: close / open" % [player_name, player_id, profile_rating, active_map, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -1064,6 +1139,7 @@ func _handle_vr_controls(delta: float) -> void:
 		vr_menu.visible = menu_open
 	menu_was_pressed = menu_pressed
 	_update_avatar_attachment()
+	_update_vr_menu_pointer()
 	var trigger_pressed := right_controller.get_float(&"trigger") > 0.65
 	var stick := left_controller.get_vector2(&"primary")
 	var turn_stick := right_controller.get_vector2(&"primary")
