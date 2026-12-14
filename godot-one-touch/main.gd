@@ -37,7 +37,7 @@ var name_editor_open := false
 var name_draft := ""
 var name_char_index := 0
 const NAME_KEYS := ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","SPACE","DELETE","SAVE"]
-var graphics_mode := "HIGH"
+var graphics_mode := "PERFORMANCE"
 var snap_turn := false
 var audio_enabled := true
 var active_map := "MAIN STADIUM"
@@ -123,6 +123,7 @@ func _ready() -> void:
 	_build_scoreboard()
 	_build_fps_monitor()
 	_build_vr_menu()
+	_apply_graphics_preset()
 	_start_online_services()
 	# Force the avatar, starting kit and menu into their initial spawned state.
 	if avatar_root:
@@ -900,7 +901,7 @@ func _apply_map_selection(map_name: String) -> void:
 					map_decorations.add_child(light)
 			var snow := GPUParticles3D.new()
 			snow.name = "ChristmasSnowfall"
-			snow.amount = 180
+			snow.amount = 55 if graphics_mode == "PERFORMANCE" else 180
 			snow.lifetime = 6.0
 			snow.position = Vector3(0.0, 6.0, 0.0)
 			snow.visibility_aabb = AABB(Vector3(-14.0, -6.0, -19.0), Vector3(28.0, 14.0, 38.0))
