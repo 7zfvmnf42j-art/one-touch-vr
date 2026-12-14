@@ -397,6 +397,31 @@ func _build_avatar() -> void:
 		boot.add_child(sole)
 		var boot_stripe := _box_visual_node(Vector3(0.025, 0.012, 0.16), Vector3(0.0, 0.058, -0.015), Color(0.82, 0.88, 0.98))
 		boot.add_child(boot_stripe)
+		# Boot studs and sock bands add readable football kit detail at VR distance.
+		for stud_index in range(4):
+			var stud := _box_visual_node(Vector3(0.035, 0.018, 0.035), Vector3(-0.052 + float(stud_index % 2) * 0.104, -0.083, -0.105 + float(stud_index / 2) * 0.15), Color(0.78, 0.82, 0.9))
+			boot.add_child(stud)
+		var sock_band := _box_visual_node(Vector3(0.145, 0.045, 0.15), Vector3(side * 0.13, 0.0, 0.0), Color(0.88, 0.9, 0.94))
+		avatar_root.add_child(sock_band)
+	# Jersey collar, front sponsor panel, chest crest and sleeve trim.
+	var collar := _capsule_visual(Vector3(0.0, 0.0, -0.19), Vector3(0.17, 0.07, 0.07), Color(0.92, 0.92, 0.88))
+	collar.rotation.x = PI / 2.0
+	avatar_torso.add_child(collar)
+	var crest := _box_visual_node(Vector3(0.09, 0.12, 0.018), Vector3(-0.14, 0.12, -0.225), Color(0.95, 0.78, 0.18))
+	avatar_torso.add_child(crest)
+	var sponsor := _box_visual_node(Vector3(0.19, 0.16, 0.018), Vector3(0.055, -0.06, -0.226), Color(0.9, 0.93, 1.0))
+	avatar_torso.add_child(sponsor)
+	for sleeve in [avatar_left_sleeve, avatar_right_sleeve]:
+		var cuff := _capsule_visual(Vector3(0.0, -0.17, 0.0), Vector3(0.195, 0.055, 0.195), Color(0.92, 0.92, 0.88))
+		sleeve.add_child(cuff)
+	# Hair cap and simple face details are parented to the head so they follow it.
+	var hair := _sphere_visual(Vector3(0.0, 0.105, 0.0), 0.163, Color(0.12, 0.075, 0.045))
+	avatar_head.add_child(hair)
+	var face := _sphere_visual(Vector3(0.0, -0.015, -0.137), 0.105, Color(0.72, 0.52, 0.38))
+	avatar_head.add_child(face)
+	for eye_x in [-0.038, 0.038]:
+		var eye := _sphere_visual(Vector3(eye_x, 0.0, -0.235), 0.012, Color(0.035, 0.025, 0.02))
+		avatar_head.add_child(eye)
 
 func _capsule_visual(at: Vector3, dimensions: Vector3, tint: Color) -> MeshInstance3D:
 	var visual := MeshInstance3D.new()
@@ -620,8 +645,9 @@ func _animate_player_legs(stick: Vector2, delta: float) -> void:
 		gait_phase = fposmod(gait_phase + delta * (5.5 + gait_amount * 3.0), TAU)
 	var head_height := clampf(xr_camera.position.y, 1.1, 2.1) if xr_camera else 1.65
 	var hip_height := maxf(0.35, head_height - 0.78)
-	var stride := 0.23 * gait_amount
-	var lift := 0.10 * gait_amount
+	# Longer, more visible alternating stride, with a small knee-like lift.
+	var stride := 0.34 * gait_amount
+	var lift := 0.16 * gait_amount
 	var left_swing := sin(gait_phase) * stride
 	var right_swing := sin(gait_phase + PI) * stride
 	var left_lift := maxf(0.0, cos(gait_phase)) * lift
@@ -697,8 +723,10 @@ func _build_ball() -> void:
 	ball.name = "Football"
 	ball.position = BALL_START
 	ball.mass = 0.43
-	ball.linear_damp = 0.035
-	ball.angular_damp = 0.025
+	# Keep the ball rolling freely while allowing a controlled, believable bounce.
+	ball.linear_damp = 0.012
+	ball.angular_damp = 0.018
+	ball.gravity_scale = 1.0
 	ball.continuous_cd = true
 	var shape := SphereShape3D.new()
 	shape.radius = 0.11
@@ -738,8 +766,8 @@ func _build_ball() -> void:
 		visual.add_child(patch)
 	add_child(ball)
 	var physics := PhysicsMaterial.new()
-	physics.bounce = 0.62
-	physics.friction = 0.32
+	physics.bounce = 0.48
+	physics.friction = 0.48
 	ball.physics_material_override = physics
 
 func _create_star_patch() -> ArrayMesh:
@@ -903,9 +931,16 @@ func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRCont
 	if offset.length() < 0.48 and velocity.length() > 0.55:
 		# Transfer foot speed into the ball with controllable power and natural loft.
 		var foot_speed := velocity.length()
-		var impulse := velocity.normalized() * clampf(foot_speed * 0.72, 1.8, 12.5)
+		# Convert foot swing speed into a forward shot with lift from the actual
+		# controller-driven foot path; avoid the old exaggerated vertical pop.
+		var shot_direction := -avatar_root.global_transform.basis.z
+		shot_direction.y = 0.0
+		shot_direction = shot_direction.normalized()
+		var impulse := shot_direction * clampf(foot_speed * 0.82, 1.8, 11.5)
+		var side_speed := velocity.x * 0.22
+		impulse.x += side_speed
 		var upward_speed := maxf(velocity.y, 0.0)
-		impulse.y = clampf(0.55 + upward_speed * 0.42, 0.45, 4.2)
+		impulse.y = clampf(0.32 + upward_speed * 0.34, 0.3, 3.6)
 		ball.apply_central_impulse(impulse)
 		return true
 	return false
