@@ -902,12 +902,15 @@ func _update_vr_menu_pointer() -> void:
 	var local_origin := vr_menu.to_local(right_controller.global_position)
 	var local_direction := vr_menu.global_basis.inverse() * (-right_controller.global_transform.basis.z)
 	if absf(local_direction.z) < 0.0001:
+		vr_menu_pointer.visible = false
 		return
-	var distance := -local_origin.z / local_direction.z
+	var distance := -0.10 - local_origin.z
+	distance /= local_direction.z
 	if distance <= 0.0:
+		vr_menu_pointer.visible = false
 		return
 	var hit := local_origin + local_direction * distance
-	vr_menu_pointer.position = Vector3(hit.x, hit.y, -0.11)
+	vr_menu_pointer.position = Vector3(hit.x, hit.y, -0.115)
 	vr_menu_pointer.visible = hit.x >= -1.45 and hit.x <= 1.45 and hit.y <= -0.58 and hit.y >= -1.22
 	var card_positions := [
 		Vector3(-1.12, -0.72, 0), Vector3(-0.38, -0.72, 0),
@@ -917,7 +920,7 @@ func _update_vr_menu_pointer() -> void:
 	]
 	for i in range(card_positions.size()):
 		var p: Vector3 = card_positions[i]
-		var over := absf(hit.x - p.x) <= 0.34 and absf(hit.y - p.y) <= 0.15
+		var over := absf(hit.x - p.x) <= 0.36 and absf(hit.y - p.y) <= 0.17
 		var mat := vr_menu_cards[i].material_override as StandardMaterial3D
 		mat.albedo_color = Color(0.08, 0.38, 0.58) if over else Color(0.055, 0.13, 0.22)
 		if over:
@@ -1055,13 +1058,10 @@ func _update_menu_text() -> void:
 			creator_list += prefix + CREATOR_TYPES[i] + "\n"
 		menu_label.text = "ONE TOUCH VR  |  TEAM AI CREATOR\n\nCreate designs for your own team.\nTeam ownership will be required.\n\n%s\n\nSTATUS: %s\n\nAI generation will activate\nafter the secure AI service is connected.\nLEFT STICK: browse\nMENU BUTTON: back / close" % [creator_list, creator_status]
 		return
-	var catalogue := ""
-	var first_option := maxi(0, selected_item - 3)
-	var last_option := mini(SHOP_ITEMS.size(), first_option + 7)
-	for i in range(first_option, last_option):
-		var prefix := "▶ " if i == selected_item else "   "
-		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH  |  PLAYER HUB\nWELCOME, %s\nID: %s   RATING: %d\nMAP: %s\n\nOPTIONS  (%d-%d OF %d)\n%s\nSELECTED: %s%s\nPOINT AT A TILE + TRIGGER\nLEFT STICK: browse options" % [player_name, player_id, profile_rating, active_map, first_option + 1, last_option, SHOP_ITEMS.size(), catalogue, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else ""]
+	var current_item := SHOP_ITEMS[selected_item]
+	menu_label.position = Vector3(-1.48, 0.78, -0.105)
+	menu_label.font_size = 22
+	menu_label.text = "ONE TOUCH  |  %s\n%s   •   ID %s   •   RATING %d\nMAP: %s\n\nPOINT AT A TILE AND PRESS RIGHT TRIGGER\nLEFT STICK: browse   |   A/B: close" % [current_item, player_name, player_id, profile_rating, active_map]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -1197,7 +1197,8 @@ func _handle_vr_controls(delta: float) -> void:
 				name_editor_open = true
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "SETTINGS":
-				menu_notice = "SETTINGS\nGraphics: %s\nTurn: %s\nAudio: %s\nChoose the options in the menu list to change them." % [graphics_mode, "SNAP" if snap_turn else "SMOOTH", "ON" if audio_enabled else "OFF"]
+				selected_item = SHOP_ITEMS.find("GRAPHICS: HIGH")
+				menu_notice = ""
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item].begins_with("MAP: "):
 				_apply_map_selection(SHOP_ITEMS[selected_item].trim_prefix("MAP: "))
@@ -1601,7 +1602,7 @@ func _process(delta: float) -> void:
 		_update_opponent_player(delta)
 	if not online_room_id.is_empty():
 		network_poll_timer += delta
-		if network_poll_timer >= 0.016:
+		if network_poll_timer >= 0.05:
 			_poll_online_network(network_poll_timer)
 			network_poll_timer = 0.0
 	if not menu_open and match_time > 0.0:
