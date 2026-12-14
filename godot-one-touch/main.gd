@@ -26,6 +26,12 @@ var xr_camera: XRCamera3D
 var avatar_root: Node3D
 var avatar_torso: MeshInstance3D
 var avatar_head: MeshInstance3D
+var avatar_shorts: MeshInstance3D
+var avatar_left_sleeve: MeshInstance3D
+var avatar_right_sleeve: MeshInstance3D
+var avatar_left_arm: MeshInstance3D
+var avatar_right_arm: MeshInstance3D
+var avatar_neck: MeshInstance3D
 var left_leg: MeshInstance3D
 var right_leg: MeshInstance3D
 var left_foot_visual: MeshInstance3D
@@ -286,24 +292,24 @@ func _build_avatar() -> void:
 	# Stylised footballer silhouette: shirt, shorts, sleeves, socks and boots.
 	avatar_torso = _capsule_visual(Vector3(0.0, -0.42, 0.0), Vector3(0.48, 0.76, 0.44), Color(0.035, 0.20, 0.78))
 	avatar_root.add_child(avatar_torso)
-	var shorts := _box_visual_node(Vector3(0.43, 0.27, 0.34), Vector3(0.0, -0.88, 0.0), Color(0.035, 0.045, 0.075))
-	avatar_root.add_child(shorts)
-	var left_sleeve := _capsule_visual(Vector3(-0.30, -0.40, 0.0), Vector3(0.19, 0.43, 0.19), Color(0.035, 0.20, 0.78))
-	left_sleeve.rotation.z = -0.28
-	avatar_root.add_child(left_sleeve)
-	var right_sleeve := _capsule_visual(Vector3(0.30, -0.40, 0.0), Vector3(0.19, 0.43, 0.19), Color(0.035, 0.20, 0.78))
-	right_sleeve.rotation.z = 0.28
-	avatar_root.add_child(right_sleeve)
-	var left_arm := _capsule_visual(Vector3(-0.36, -0.72, 0.0), Vector3(0.105, 0.40, 0.105), Color(0.67, 0.46, 0.34))
-	left_arm.rotation.z = -0.12
-	avatar_root.add_child(left_arm)
-	var right_arm := _capsule_visual(Vector3(0.36, -0.72, 0.0), Vector3(0.105, 0.40, 0.105), Color(0.67, 0.46, 0.34))
-	right_arm.rotation.z = 0.12
-	avatar_root.add_child(right_arm)
+	avatar_shorts = _box_visual_node(Vector3(0.43, 0.27, 0.34), Vector3(0.0, 0.82, 0.0), Color(0.035, 0.045, 0.075))
+	avatar_root.add_child(avatar_shorts)
+	avatar_left_sleeve = _capsule_visual(Vector3(-0.30, 0.95, 0.0), Vector3(0.19, 0.43, 0.19), Color(0.035, 0.20, 0.78))
+	avatar_left_sleeve.rotation.z = -0.28
+	avatar_root.add_child(avatar_left_sleeve)
+	avatar_right_sleeve = _capsule_visual(Vector3(0.30, 0.95, 0.0), Vector3(0.19, 0.43, 0.19), Color(0.035, 0.20, 0.78))
+	avatar_right_sleeve.rotation.z = 0.28
+	avatar_root.add_child(avatar_right_sleeve)
+	avatar_left_arm = _capsule_visual(Vector3(-0.36, 0.65, 0.0), Vector3(0.105, 0.40, 0.105), Color(0.67, 0.46, 0.34))
+	avatar_left_arm.rotation.z = -0.12
+	avatar_root.add_child(avatar_left_arm)
+	avatar_right_arm = _capsule_visual(Vector3(0.36, 0.65, 0.0), Vector3(0.105, 0.40, 0.105), Color(0.67, 0.46, 0.34))
+	avatar_right_arm.rotation.z = 0.12
+	avatar_root.add_child(avatar_right_arm)
 	avatar_head = _sphere_visual(Vector3(0.0, 0.08, 0.0), 0.16, Color(0.72, 0.52, 0.38))
 	avatar_root.add_child(avatar_head)
-	var neck := _capsule_visual(Vector3(0.0, -0.08, 0.0), Vector3(0.13, 0.18, 0.13), Color(0.67, 0.46, 0.34))
-	avatar_root.add_child(neck)
+	avatar_neck = _capsule_visual(Vector3(0.0, 1.34, 0.0), Vector3(0.13, 0.18, 0.13), Color(0.67, 0.46, 0.34))
+	avatar_root.add_child(avatar_neck)
 	left_leg = _capsule_visual(Vector3(-0.13, -1.02, 0.0), Vector3(0.15, 0.66, 0.15), Color(0.82, 0.84, 0.89))
 	avatar_root.add_child(left_leg)
 	right_leg = _capsule_visual(Vector3(0.13, -1.02, 0.0), Vector3(0.15, 0.66, 0.15), Color(0.82, 0.84, 0.89))
@@ -517,6 +523,18 @@ func _update_avatar_attachment() -> void:
 		avatar_head.position = Vector3(0.0, head_height - 0.12, 0.0)
 	if avatar_torso:
 		avatar_torso.position = Vector3(0.0, head_height - 0.62, 0.0)
+	if avatar_shorts:
+		avatar_shorts.position = Vector3(0.0, head_height - 0.91, 0.0)
+	if avatar_left_sleeve:
+		avatar_left_sleeve.position = Vector3(-0.30, head_height - 0.62, 0.0)
+	if avatar_right_sleeve:
+		avatar_right_sleeve.position = Vector3(0.30, head_height - 0.62, 0.0)
+	if avatar_left_arm:
+		avatar_left_arm.position = Vector3(-0.36, head_height - 0.90, 0.0)
+	if avatar_right_arm:
+		avatar_right_arm.position = Vector3(0.36, head_height - 0.90, 0.0)
+	if avatar_neck:
+		avatar_neck.position = Vector3(0.0, head_height - 0.20, 0.0)
 
 func _animate_player_legs(stick: Vector2, delta: float) -> void:
 	if avatar_root == null:
@@ -637,7 +655,7 @@ func _build_ball() -> void:
 		patch.mesh = star_mesh
 		patch.material_override = star_mat
 		patch.position = normal * 0.108
-		patch.basis = Basis.looking_at(-normal, Vector3.UP)
+		patch.quaternion = Quaternion(Vector3.FORWARD, normal)
 		visual.add_child(patch)
 	add_child(ball)
 	var physics := PhysicsMaterial.new()
