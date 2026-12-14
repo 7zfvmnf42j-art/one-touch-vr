@@ -102,6 +102,7 @@ func _build_stadium() -> void:
 	_add_pitch_line(Vector3(FIELD_WIDTH / 2.0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_add_pitch_line(Vector3(0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_build_stands()
+	_build_crowd()
 	_build_pitch_details()
 	_build_advertising()
 	_build_floodlights()
@@ -110,6 +111,8 @@ func _build_stadium() -> void:
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 1.12
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.72, 0.78, 0.85)
 	env.ambient_light_energy = 0.8
@@ -117,7 +120,9 @@ func _build_stadium() -> void:
 	add_child(world_env)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-55, -25, 0)
-	sun.light_energy = 1.15
+	sun.light_energy = 1.25
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 35.0
 	add_child(sun)
 
 func _build_christmas_decorations() -> void:
@@ -198,6 +203,61 @@ func _build_stands() -> void:
 		var roof := _box_visual_node(Vector3(FIELD_WIDTH + 8.0, 0.22, 5.0), Vector3(0.0, 4.0, end * 18.5), Color(0.035, 0.045, 0.07))
 		add_child(roof)
 
+func _build_crowd() -> void:
+	# Instanced low-poly spectators add a visible crowd without spawning thousands
+	# of separate scene nodes, keeping the Quest rendering cost manageable.
+	var crowd_mesh := CapsuleMesh.new()
+	crowd_mesh.radius = 0.095
+	crowd_mesh.height = 0.38
+	var crowd_material := StandardMaterial3D.new()
+	crowd_material.albedo_color = Color.WHITE
+	crowd_material.vertex_color_use_as_albedo = true
+	crowd_material.roughness = 0.92
+	var palette := [
+		Color(0.82, 0.12, 0.10), Color(0.08, 0.28, 0.78),
+		Color(0.92, 0.92, 0.86), Color(0.10, 0.12, 0.17),
+		Color(0.88, 0.58, 0.12), Color(0.12, 0.48, 0.30)
+	]
+	for side in [-1.0, 1.0]:
+		for tier in range(4):
+			var crowd := MultiMeshInstance3D.new()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = crowd_mesh
+			var count := 54
+			mm.instance_count = count
+			for i in range(count):
+				var z := -15.0 + float(i) * 0.57
+				var x := side * (10.95 + float(tier) * 0.82)
+				var y := 0.82 + float(tier) * 0.38
+				var sway := sin(float(i) * 2.13 + float(tier)) * 0.045
+				var transform := Transform3D(Basis.IDENTITY, Vector3(x, y + sway, z))
+				mm.set_instance_transform(i, transform)
+				mm.set_instance_color(i, palette[posmod(i * 7 + tier * 3, palette.size())])
+			crowd.multimesh = mm
+			crowd.material_override = crowd_material
+			add_child(crowd)
+	for end in [-1.0, 1.0]:
+		for tier in range(4):
+			var crowd := MultiMeshInstance3D.new()
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.mesh = crowd_mesh
+			var count := 38
+			mm.instance_count = count
+			for i in range(count):
+				var x := -10.0 + float(i) * 0.54
+				var z := end * (16.5 + float(tier) * 0.78)
+				var y := 0.78 + float(tier) * 0.34
+				var transform := Transform3D(Basis.IDENTITY, Vector3(x, y, z))
+				mm.set_instance_transform(i, transform)
+				mm.set_instance_color(i, palette[posmod(i * 5 + tier * 2, palette.size())])
+			crowd.multimesh = mm
+			crowd.material_override = crowd_material
+			add_child(crowd)
+
 func _build_pitch_details() -> void:
 	# Subtle alternating mowing bands and proper match markings.
 	for strip in range(10):
@@ -256,6 +316,18 @@ func _build_goal(center: Vector3) -> void:
 		_add_box_visual(post, Vector3(depth, post_height, depth), frame_color)
 	var bar := _box_body("Crossbar", Vector3(width + depth, depth, depth), center + Vector3(0, post_height, 0), frame_color)
 	_add_box_visual(bar, Vector3(width + depth, depth, depth), frame_color)
+	# Back net frame and a light grid make the goal read as a proper football goal.
+	var net_color := Color(0.78, 0.84, 0.88, 0.48)
+	var back_z := center.z + (0.95 if center.z < 0.0 else -0.95)
+	for x in [-width / 2.0, width / 2.0]:
+		var side_net := _box_visual_node(Vector3(0.025, post_height, 1.9), center + Vector3(x, post_height / 2.0, (back_z - center.z) / 2.0), net_color)
+		add_child(side_net)
+	var roof_net := _box_visual_node(Vector3(width, 0.025, 1.9), center + Vector3(0.0, post_height, (back_z - center.z) / 2.0), net_color)
+	add_child(roof_net)
+	for row in range(1, 6):
+		var z := center.z + (back_z - center.z) * float(row) / 6.0
+		var net_line := _box_visual_node(Vector3(width, 0.012, 0.012), Vector3(center.x, 0.12 + float(row) * 0.36, z), net_color)
+		add_child(net_line)
 
 func _build_player_rig() -> void:
 	xr_origin = XROrigin3D.new()
@@ -335,6 +407,7 @@ func _capsule_visual(at: Vector3, dimensions: Vector3, tint: Color) -> MeshInsta
 	visual.position = at
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
+	mat.roughness = 0.72
 	visual.material_override = mat
 	return visual
 
@@ -564,17 +637,22 @@ func _animate_player_legs(stick: Vector2, delta: float) -> void:
 	if xr_active and left_controller and right_controller:
 		if left_controller.position.length() > 0.12:
 			var tracked_left := avatar_root.to_local(left_controller.global_position)
+			var hand_rest_height := head_height - 0.55
+			# Hands resting around waist height put the virtual boots on the turf.
+			# Raising a hand lifts that foot; pushing it away from the body moves
+			# the foot forward (negative local Z), exactly like arm-to-foot controls.
 			left_target = Vector3(
-				clampf(tracked_left.x, -0.72, -0.055),
-				clampf(tracked_left.y, 0.055, 1.18),
-				clampf(tracked_left.z, -0.78, 0.62)
+				clampf(tracked_left.x * 1.18, -0.72, -0.055),
+				clampf(0.08 + (tracked_left.y - hand_rest_height) * 1.25, 0.055, 1.18),
+				clampf(tracked_left.z * 1.35, -0.78, 0.62)
 			)
 		if right_controller.position.length() > 0.12:
 			var tracked_right := avatar_root.to_local(right_controller.global_position)
+			var hand_rest_height := head_height - 0.55
 			right_target = Vector3(
-				clampf(tracked_right.x, 0.055, 0.72),
-				clampf(tracked_right.y, 0.055, 1.18),
-				clampf(tracked_right.z, -0.78, 0.62)
+				clampf(tracked_right.x * 1.18, 0.055, 0.72),
+				clampf(0.08 + (tracked_right.y - hand_rest_height) * 1.25, 0.055, 1.18),
+				clampf(tracked_right.z * 1.35, -0.78, 0.62)
 			)
 
 	# Prevent impossible leg extension while still allowing high kicks.
