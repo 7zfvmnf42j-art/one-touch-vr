@@ -43,6 +43,8 @@ var avatar_right_arm: MeshInstance3D
 var avatar_neck: MeshInstance3D
 var left_leg: MeshInstance3D
 var right_leg: MeshInstance3D
+var left_thigh: MeshInstance3D
+var right_thigh: MeshInstance3D
 var left_foot_visual: MeshInstance3D
 var right_foot_visual: MeshInstance3D
 var vr_menu: Node3D
@@ -392,9 +394,13 @@ func _build_avatar() -> void:
 	avatar_root.add_child(avatar_head)
 	avatar_neck = _capsule_visual(Vector3(0.0, 1.34, 0.0), Vector3(0.13, 0.18, 0.13), Color(0.67, 0.46, 0.34))
 	avatar_root.add_child(avatar_neck)
-	left_leg = _capsule_visual(Vector3(-0.13, -1.02, 0.0), Vector3(0.15, 0.66, 0.15), Color(0.82, 0.84, 0.89))
+	left_thigh = _capsule_visual(Vector3(-0.13, -0.72, 0.0), Vector3(0.19, 0.52, 0.19), Color(0.12, 0.14, 0.2))
+	avatar_root.add_child(left_thigh)
+	right_thigh = _capsule_visual(Vector3(0.13, -0.72, 0.0), Vector3(0.19, 0.52, 0.19), Color(0.12, 0.14, 0.2))
+	avatar_root.add_child(right_thigh)
+	left_leg = _capsule_visual(Vector3(-0.13, -1.12, 0.0), Vector3(0.145, 0.56, 0.145), Color(0.82, 0.84, 0.89))
 	avatar_root.add_child(left_leg)
-	right_leg = _capsule_visual(Vector3(0.13, -1.02, 0.0), Vector3(0.15, 0.66, 0.15), Color(0.82, 0.84, 0.89))
+	right_leg = _capsule_visual(Vector3(0.13, -1.12, 0.0), Vector3(0.145, 0.56, 0.145), Color(0.82, 0.84, 0.89))
 	avatar_root.add_child(right_leg)
 	left_foot_visual = _box_visual_node(Vector3(0.18, 0.11, 0.32), Vector3(-0.13, -1.38, -0.08), Color(0.035, 0.045, 0.065))
 	avatar_root.add_child(left_foot_visual)
@@ -755,12 +761,22 @@ func _animate_player_legs(stick: Vector2, delta: float) -> void:
 		left_ankle_smoothed = left_ankle_smoothed.lerp(left_target, blend)
 		right_ankle_smoothed = right_ankle_smoothed.lerp(right_target, blend)
 
-	_update_leg_segment(left_leg, left_hip, left_ankle_smoothed)
-	_update_leg_segment(right_leg, right_hip, right_ankle_smoothed)
+	# Add a visible knee bend: the thigh reaches a knee above the ankle while
+	# the lower leg follows the tracked boot. This is a procedural two-part rig.
+	var left_knee := left_hip.lerp(left_ankle_smoothed, 0.53) + Vector3(0.0, 0.07, 0.035)
+	var right_knee := right_hip.lerp(right_ankle_smoothed, 0.53) + Vector3(0.0, 0.07, 0.035)
+	if left_thigh:
+		_update_leg_segment(left_thigh, left_hip, left_knee)
+	if right_thigh:
+		_update_leg_segment(right_thigh, right_hip, right_knee)
+	_update_leg_segment(left_leg, left_knee, left_ankle_smoothed)
+	_update_leg_segment(right_leg, right_knee, right_ankle_smoothed)
 	if left_foot_visual:
 		left_foot_visual.position = left_ankle_smoothed + Vector3(0.0, -0.04, -0.08)
+		left_foot_visual.rotation.x = clampf((left_ankle_smoothed.z - left_hip.z) * -0.45, -0.45, 0.45)
 	if right_foot_visual:
 		right_foot_visual.position = right_ankle_smoothed + Vector3(0.0, -0.04, -0.08)
+		right_foot_visual.rotation.x = clampf((right_ankle_smoothed.z - right_hip.z) * -0.45, -0.45, 0.45)
 
 func _limit_ankle_reach(hip: Vector3, ankle: Vector3, max_reach: float) -> Vector3:
 	var offset := ankle - hip
