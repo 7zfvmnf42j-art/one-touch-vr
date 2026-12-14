@@ -345,6 +345,11 @@ func _build_goal(center: Vector3) -> void:
 		var z := center.z + (back_z - center.z) * float(row) / 6.0
 		var net_line := _box_visual_node(Vector3(width, 0.012, 0.012), Vector3(center.x, 0.12 + float(row) * 0.36, z), net_color)
 		add_child(net_line)
+	# Fine vertical strands make the net read as mesh rather than a few flat bars.
+	for column in range(1, 12):
+		var x := center.x - width / 2.0 + width * float(column) / 12.0
+		var vertical_net := _box_visual_node(Vector3(0.012, post_height, 0.012), Vector3(x, post_height / 2.0, back_z), net_color)
+		add_child(vertical_net)
 
 func _build_player_rig() -> void:
 	xr_origin = XROrigin3D.new()
@@ -407,9 +412,9 @@ func _build_avatar() -> void:
 	avatar_root.add_child(left_leg)
 	right_leg = _capsule_visual(Vector3(0.13, -1.12, 0.0), Vector3(0.145, 0.56, 0.145), Color(0.82, 0.84, 0.89))
 	avatar_root.add_child(right_leg)
-	left_foot_visual = _box_visual_node(Vector3(0.18, 0.11, 0.32), Vector3(-0.13, -1.38, -0.08), Color(0.035, 0.045, 0.065))
+	left_foot_visual = _football_boot_visual(Vector3(-0.13, -1.38, -0.08), Color(0.035, 0.045, 0.065))
 	avatar_root.add_child(left_foot_visual)
-	right_foot_visual = _box_visual_node(Vector3(0.18, 0.11, 0.32), Vector3(0.13, -1.38, -0.08), Color(0.035, 0.045, 0.065))
+	right_foot_visual = _football_boot_visual(Vector3(0.13, -1.38, -0.08), Color(0.035, 0.045, 0.065))
 	avatar_root.add_child(right_foot_visual)
 	# Small boot sole and collar details make the feet read clearly in-headset.
 	for side in [-1.0, 1.0]:
@@ -452,9 +457,7 @@ func _capsule_visual(at: Vector3, dimensions: Vector3, tint: Color) -> MeshInsta
 	mesh.height = dimensions.y
 	visual.mesh = mesh
 	visual.position = at
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = tint
-	mat.roughness = 0.72
+	var mat := _fabric_material(tint)
 	visual.material_override = mat
 	return visual
 
@@ -467,8 +470,25 @@ func _sphere_visual(at: Vector3, radius: float, tint: Color) -> MeshInstance3D:
 	visual.position = at
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
+	mat.roughness = 0.62
 	visual.material_override = mat
 	return visual
+
+func _fabric_material(tint: Color) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.88
+	mat.metallic = 0.0
+	return mat
+
+func _football_boot_visual(at: Vector3, tint: Color) -> MeshInstance3D:
+	# Rounded, tapered shoe silhouette instead of the old rectangular block boot.
+	var boot := _sphere_visual(at, 0.5, tint)
+	boot.scale = Vector3(0.40, 0.22, 0.72)
+	var toe := _sphere_visual(Vector3(0.0, 0.006, -0.105), 0.5, tint.lightened(0.08))
+	toe.scale = Vector3(0.34, 0.17, 0.43)
+	boot.add_child(toe)
+	return boot
 
 func _build_vr_menu() -> void:
 	vr_menu = Node3D.new()
@@ -921,7 +941,12 @@ func _build_goalkeeper() -> void:
 	collision.position.y = 0.95
 	goalkeeper.add_child(collision)
 	var body := _capsule_visual(Vector3(0.0, 1.0, 0.0), Vector3(0.72, 1.55, 0.72), Color(0.92, 0.72, 0.06))
+	body.material_override = _fabric_material(Color(0.92, 0.72, 0.06))
 	goalkeeper.add_child(body)
+	var keeper_shorts := _capsule_visual(Vector3(0.0, 0.47, 0.0), Vector3(0.58, 0.42, 0.58), Color(0.055, 0.075, 0.12))
+	goalkeeper.add_child(keeper_shorts)
+	var keeper_chest := _box_visual_node(Vector3(0.30, 0.10, 0.025), Vector3(0.0, 1.15, -0.36), Color(0.98, 0.9, 0.35))
+	goalkeeper.add_child(keeper_chest)
 	var head := _sphere_visual(Vector3(0.0, 1.92, 0.0), 0.19, Color(0.68, 0.48, 0.34))
 	goalkeeper.add_child(head)
 	goalkeeper_left_leg = _capsule_visual(Vector3(-0.17, 0.30, 0.0), Vector3(0.18, 0.62, 0.18), Color(0.08, 0.08, 0.1))
@@ -950,7 +975,15 @@ func _build_opponent_player() -> void:
 	collision.position.y = 0.83
 	opponent_player.add_child(collision)
 	var shirt := _capsule_visual(Vector3(0.0, 0.92, 0.0), Vector3(0.62, 1.05, 0.62), Color(0.78, 0.08, 0.10))
+	shirt.material_override = _fabric_material(Color(0.78, 0.08, 0.10))
 	opponent_player.add_child(shirt)
+	var opponent_shorts := _capsule_visual(Vector3(0.0, 0.43, 0.0), Vector3(0.54, 0.38, 0.54), Color(0.045, 0.055, 0.075))
+	opponent_player.add_child(opponent_shorts)
+	var chest_band := _box_visual_node(Vector3(0.34, 0.09, 0.025), Vector3(0.0, 1.02, -0.315), Color(0.96, 0.84, 0.72))
+	opponent_player.add_child(chest_band)
+	var crest := _sphere_visual(Vector3(-0.17, 1.12, -0.30), 0.055, Color(0.95, 0.78, 0.18))
+	crest.scale = Vector3(0.8, 1.0, 0.25)
+	opponent_player.add_child(crest)
 	var head := _sphere_visual(Vector3(0.0, 1.65, 0.0), 0.16, Color(0.68, 0.48, 0.34))
 	opponent_player.add_child(head)
 	opponent_left_arm = _capsule_visual(Vector3(-0.39, 0.98, 0.0), Vector3(0.15, 0.68, 0.15), Color(0.78, 0.08, 0.10))
