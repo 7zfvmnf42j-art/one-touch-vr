@@ -1385,10 +1385,12 @@ func _build_ball() -> void:
 	ball = RigidBody3D.new()
 	ball.name = "Football"
 	ball.position = BALL_START
+	# Regulation size-5 style ball: approximately 22 cm across and 430 g.
 	ball.mass = 0.43
-	# Keep the ball rolling freely while allowing a controlled, believable bounce.
-	ball.linear_damp = 0.012
-	ball.angular_damp = 0.018
+	# A little air resistance and stronger spin damping help it settle
+	# naturally instead of rolling endlessly across the pitch.
+	ball.linear_damp = 0.075
+	ball.angular_damp = 0.62
 	ball.gravity_scale = 1.0
 	ball.continuous_cd = true
 	var shape := SphereShape3D.new()
@@ -1402,17 +1404,16 @@ func _build_ball() -> void:
 	sphere.height = 0.22
 	visual.mesh = sphere
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.97, 0.98, 1.0)
-	mat.roughness = 0.32
+	mat.albedo_color = Color(0.96, 0.96, 0.93)
+	mat.roughness = 0.72
 	visual.material_override = mat
 	ball.add_child(visual)
-	# Blue star panels give the match ball a European-night football identity.
-	var star_mesh := _create_star_patch()
-	var star_mat := StandardMaterial3D.new()
-	star_mat.albedo_color = Color(0.025, 0.12, 0.72)
-	star_mat.metallic = 0.12
-	star_mat.roughness = 0.28
-	var star_normals := [
+	# Classic white football with dark pentagonal panels.
+	var panel_mesh := _create_pentagon_patch()
+	var panel_mat := StandardMaterial3D.new()
+	panel_mat.albedo_color = Color(0.025, 0.028, 0.035)
+	panel_mat.roughness = 0.82
+	var panel_normals := [
 		Vector3(0, 1, 0), Vector3(0, -1, 0),
 		Vector3(1, 0, 0), Vector3(-1, 0, 0),
 		Vector3(0, 0, 1), Vector3(0, 0, -1),
@@ -1420,18 +1421,38 @@ func _build_ball() -> void:
 		Vector3(0.58, -0.58, 0.58).normalized(), Vector3(-0.58, -0.58, 0.58).normalized(),
 		Vector3(0.58, 0.58, -0.58).normalized(), Vector3(-0.58, 0.58, -0.58).normalized()
 	]
-	for normal in star_normals:
+	for normal in panel_normals:
 		var patch := MeshInstance3D.new()
-		patch.mesh = star_mesh
-		patch.material_override = star_mat
+		patch.mesh = panel_mesh
+		patch.material_override = panel_mat
 		patch.position = normal * 0.108
 		patch.quaternion = Quaternion(Vector3.FORWARD, normal)
 		visual.add_child(patch)
 	add_child(ball)
 	var physics := PhysicsMaterial.new()
-	physics.bounce = 0.48
-	physics.friction = 0.48
+	# More grip and a moderate rebound: controlled touches, not a sticky ball.
+	physics.bounce = 0.32
+	physics.friction = 0.72
 	ball.physics_material_override = physics
+
+func _create_pentagon_patch() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var indices := PackedInt32Array()
+	vertices.append(Vector3.ZERO)
+	for i in range(5):
+		var angle := -PI * 0.5 + float(i) * TAU / 5.0
+		vertices.append(Vector3(cos(angle) * 0.033, sin(angle) * 0.033, 0.0))
+	for i in range(5):
+		indices.append(0)
+		indices.append(i + 1)
+		indices.append(((i + 1) % 5) + 1)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 func _create_star_patch() -> ArrayMesh:
 	var vertices := PackedVector3Array()
