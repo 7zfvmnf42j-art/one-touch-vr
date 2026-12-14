@@ -109,15 +109,11 @@ func _setup_xr() -> void:
 		xr_active = true
 		get_viewport().use_xr = true
 
+
 func _build_stadium() -> void:
-	var grass := _box_body("Pitch", Vector3(FIELD_WIDTH, 0.2, FIELD_LENGTH), Vector3(0, -0.12, 0), Color(0.08, 0.34, 0.13))
-	_add_box_visual(grass, Vector3(FIELD_WIDTH, 0.2, FIELD_LENGTH), Color(0.08, 0.34, 0.13))
-	_add_pitch_line(Vector3(0, 0.0, 0), Vector3(FIELD_WIDTH, 0.025, 0.045))
-	_add_pitch_line(Vector3(0, 0.0, -FIELD_LENGTH / 2.0), Vector3(FIELD_WIDTH, 0.025, 0.045))
-	_add_pitch_line(Vector3(0, 0.0, FIELD_LENGTH / 2.0), Vector3(FIELD_WIDTH, 0.025, 0.045))
-	_add_pitch_line(Vector3(-FIELD_WIDTH / 2.0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
-	_add_pitch_line(Vector3(FIELD_WIDTH / 2.0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
-	_add_pitch_line(Vector3(0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
+	# A clean broadcast-style stadium palette with a real sky and restrained lighting.
+	var grass := _box_body("Pitch", Vector3(FIELD_WIDTH, 0.2, FIELD_LENGTH), Vector3(0, -0.12, 0), Color(0.07, 0.30, 0.12))
+	_add_box_visual(grass, Vector3(FIELD_WIDTH, 0.2, FIELD_LENGTH), Color(0.07, 0.30, 0.12))
 	_build_stands()
 	_build_crowd()
 	_build_pitch_details()
@@ -125,22 +121,45 @@ func _build_stadium() -> void:
 	_build_floodlights()
 	_build_goal(Vector3(0, 0, -FIELD_LENGTH / 2.0 + 0.65))
 	_build_goal(Vector3(0, 0, FIELD_LENGTH / 2.0 - 0.65))
+	_build_corner_flags()
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.12, 0.22, 0.38)
+	sky_material.sky_horizon_color = Color(0.48, 0.62, 0.76)
+	sky_material.ground_bottom_color = Color(0.035, 0.045, 0.065)
+	sky_material.ground_horizon_color = Color(0.16, 0.20, 0.24)
+	sky_material.sun_angle_max = 18.0
+	sky_material.sun_curve = 0.12
+	sky.sky_material = sky_material
 	env.background_mode = Environment.BG_SKY
+	env.sky = sky
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.12
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.72, 0.78, 0.85)
-	env.ambient_light_energy = 0.8
+	env.tonemap_exposure = 1.0
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.72
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.38, 0.48, 0.58)
+	env.fog_density = 0.006
 	world_env.environment = env
 	add_child(world_env)
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-55, -25, 0)
-	sun.light_energy = 1.25
+	sun.rotation_degrees = Vector3(-48, -28, 0)
+	sun.light_color = Color(1.0, 0.94, 0.84)
+	sun.light_energy = 1.05
 	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 35.0
+	sun.directional_shadow_max_distance = 32.0
 	add_child(sun)
+
+func _build_corner_flags() -> void:
+	for x_side in [-1.0, 1.0]:
+		for z_side in [-1.0, 1.0]:
+			var pole := _box_visual_node(Vector3(0.035, 0.82, 0.035), Vector3(x_side * (FIELD_WIDTH / 2.0 - 0.12), 0.41, z_side * (FIELD_LENGTH / 2.0 - 0.12)), Color(0.88, 0.9, 0.94))
+			add_child(pole)
+			var flag := _box_visual_node(Vector3(0.34, 0.20, 0.025), Vector3(x_side * (FIELD_WIDTH / 2.0 - 0.29), 0.69, z_side * (FIELD_LENGTH / 2.0 - 0.12)), Color(0.92, 0.12, 0.10))
+			add_child(flag)
 
 func _build_christmas_decorations() -> void:
 	# Legacy seasonal dressing retained for optional event use.
@@ -192,33 +211,42 @@ func _build_christmas_decorations() -> void:
 	snow.draw_pass_1 = snow_mesh
 	add_child(snow)
 
+
 func _build_stands() -> void:
-	# Four stepped stands form a complete bowl around the pitch.
-	var stand_color := Color(0.055, 0.075, 0.12)
-	var seat_colors := [Color(0.72, 0.08, 0.10), Color(0.86, 0.13, 0.12), Color(0.72, 0.08, 0.10), Color(0.86, 0.13, 0.12)]
+	# Tiered seating with dark structural fascia, alternating seat blocks and roof supports.
+	var concrete := Color(0.075, 0.09, 0.12)
+	var seat_palette := [Color(0.68, 0.055, 0.075), Color(0.10, 0.13, 0.18), Color(0.72, 0.075, 0.085), Color(0.10, 0.13, 0.18)]
 	for side in [-1.0, 1.0]:
 		for row in range(4):
 			var x: float = float(side) * (11.35 + float(row) * 0.82)
 			var y := 0.28 + float(row) * 0.38
 			var deck_size := Vector3(2.35, 0.24, FIELD_LENGTH + 8.0)
-			var deck := _box_body("SideStandTier", deck_size, Vector3(x, y, 0.0), stand_color)
-			_add_box_visual(deck, deck_size, stand_color)
-			var seat_size := Vector3(2.15, 0.12, FIELD_LENGTH + 7.6)
-			var seats := _box_body("SideSeats", seat_size, Vector3(x, y + 0.18, 0.0), seat_colors[row])
-			_add_box_visual(seats, seat_size, seat_colors[row])
-		var roof := _box_visual_node(Vector3(5.2, 0.22, FIELD_LENGTH + 9.0), Vector3(side * 13.2, 4.25, 0.0), Color(0.035, 0.045, 0.07))
+			var deck := _box_body("SideStandTier", deck_size, Vector3(x, y, 0.0), concrete)
+			_add_box_visual(deck, deck_size, concrete)
+			var seat_size := Vector3(2.12, 0.14, FIELD_LENGTH + 7.5)
+			var seats := _box_visual_node(seat_size, Vector3(x, y + 0.18, 0.0), seat_palette[row])
+			add_child(seats)
+			var fascia := _box_visual_node(Vector3(0.07, 0.28, FIELD_LENGTH + 7.7), Vector3(side * (10.15 + float(row) * 0.82), y + 0.03, 0.0), Color(0.025, 0.035, 0.055))
+			add_child(fascia)
+		var roof := _box_visual_node(Vector3(5.2, 0.24, FIELD_LENGTH + 9.0), Vector3(side * 13.2, 4.25, 0.0), Color(0.025, 0.035, 0.055))
 		add_child(roof)
+		for z_pos in [-13.0, 0.0, 13.0]:
+			var support := _box_visual_node(Vector3(0.16, 3.2, 0.16), Vector3(side * 14.75, 2.55, z_pos), Color(0.12, 0.15, 0.19))
+			add_child(support)
 	for end in [-1.0, 1.0]:
 		for row in range(4):
 			var z: float = float(end) * (17.0 + float(row) * 0.78)
 			var deck_size := Vector3(FIELD_WIDTH + 7.0, 0.24, 2.25)
-			var deck := _box_body("EndStandTier", deck_size, Vector3(0.0, 0.25 + float(row) * 0.34, z), stand_color)
-			_add_box_visual(deck, deck_size, stand_color)
-			var seat_size := Vector3(FIELD_WIDTH + 6.6, 0.12, 2.05)
-			var seats := _box_body("EndSeats", seat_size, Vector3(0.0, 0.43 + float(row) * 0.34, z), seat_colors[row])
-			_add_box_visual(seats, seat_size, seat_colors[row])
-		var roof := _box_visual_node(Vector3(FIELD_WIDTH + 8.0, 0.22, 5.0), Vector3(0.0, 4.0, end * 18.5), Color(0.035, 0.045, 0.07))
+			var deck := _box_body("EndStandTier", deck_size, Vector3(0.0, 0.25 + float(row) * 0.34, z), concrete)
+			_add_box_visual(deck, deck_size, concrete)
+			var seat_size := Vector3(FIELD_WIDTH + 6.6, 0.14, 2.05)
+			var seats := _box_visual_node(seat_size, Vector3(0.0, 0.43 + float(row) * 0.34, z), seat_palette[row])
+			add_child(seats)
+		var roof := _box_visual_node(Vector3(FIELD_WIDTH + 8.0, 0.24, 5.0), Vector3(0.0, 4.0, end * 18.5), Color(0.025, 0.035, 0.055))
 		add_child(roof)
+		for x_pos in [-7.0, 0.0, 7.0]:
+			var support := _box_visual_node(Vector3(0.16, 3.0, 0.16), Vector3(x_pos, 2.45, end * 20.1), Color(0.12, 0.15, 0.19))
+			add_child(support)
 
 func _build_crowd() -> void:
 	# Instanced low-poly spectators add a visible crowd without spawning thousands
@@ -275,28 +303,43 @@ func _build_crowd() -> void:
 			crowd.material_override = crowd_material
 			add_child(crowd)
 
+
 func _build_pitch_details() -> void:
-	# Subtle alternating mowing bands and proper match markings.
+	# Mowing bands sit just above the turf, with crisp regulation markings.
 	for strip in range(10):
-		var strip_mesh := _box_visual_node(Vector3(FIELD_WIDTH - 0.12, 0.006, FIELD_LENGTH / 10.0), Vector3(0.0, -0.012, -FIELD_LENGTH / 2.0 + (float(strip) + 0.5) * FIELD_LENGTH / 10.0), Color(0.10, 0.39, 0.16) if strip % 2 == 0 else Color(0.075, 0.32, 0.13))
+		var strip_color := Color(0.095, 0.34, 0.14) if strip % 2 == 0 else Color(0.065, 0.285, 0.115)
+		var strip_mesh := _box_visual_node(Vector3(FIELD_WIDTH - 0.12, 0.008, FIELD_LENGTH / 10.0), Vector3(0.0, -0.011, -FIELD_LENGTH / 2.0 + (float(strip) + 0.5) * FIELD_LENGTH / 10.0), strip_color)
 		add_child(strip_mesh)
-	_add_pitch_line(Vector3(0.0, 0.012, 0.0), Vector3(9.15, 0.018, 0.045))
+	var line_color := Color(0.92, 0.95, 0.91)
+	_add_pitch_line(Vector3(0, 0.006, 0), Vector3(FIELD_WIDTH, 0.018, 0.045))
+	_add_pitch_line(Vector3(0, 0.006, -FIELD_LENGTH / 2.0), Vector3(FIELD_WIDTH, 0.018, 0.045))
+	_add_pitch_line(Vector3(0, 0.006, FIELD_LENGTH / 2.0), Vector3(FIELD_WIDTH, 0.018, 0.045))
+	_add_pitch_line(Vector3(-FIELD_WIDTH / 2.0, 0.006, 0), Vector3(0.045, 0.018, FIELD_LENGTH))
+	_add_pitch_line(Vector3(FIELD_WIDTH / 2.0, 0.006, 0), Vector3(0.045, 0.018, FIELD_LENGTH))
+	_add_pitch_line(Vector3(0, 0.006, 0), Vector3(0.045, 0.018, FIELD_LENGTH))
 	_add_pitch_line(Vector3(0.0, 0.012, -FIELD_LENGTH / 2.0 + 3.2), Vector3(15.0, 0.018, 0.045))
 	_add_pitch_line(Vector3(0.0, 0.012, FIELD_LENGTH / 2.0 - 3.2), Vector3(15.0, 0.018, 0.045))
-	_add_pitch_line(Vector3(-7.5, 0.012, -FIELD_LENGTH / 2.0 + 1.6), Vector3(0.045, 0.018, 6.4))
-	_add_pitch_line(Vector3(7.5, 0.012, -FIELD_LENGTH / 2.0 + 1.6), Vector3(0.045, 0.018, 6.4))
-	_add_pitch_line(Vector3(-7.5, 0.012, FIELD_LENGTH / 2.0 - 1.6), Vector3(0.045, 0.018, 6.4))
-	_add_pitch_line(Vector3(7.5, 0.012, FIELD_LENGTH / 2.0 - 1.6), Vector3(0.045, 0.018, 6.4))
+	for side in [-1.0, 1.0]:
+		for end in [-1.0, 1.0]:
+			_add_pitch_line(Vector3(side * 7.5, 0.012, end * (FIELD_LENGTH / 2.0 - 1.6)), Vector3(0.045, 0.018, 6.4))
 	var centre_ring := MeshInstance3D.new()
 	var ring := TorusMesh.new()
 	ring.inner_radius = 4.48
-	ring.outer_radius = 4.54
+	ring.outer_radius = 4.53
 	centre_ring.mesh = ring
-	centre_ring.position.y = 0.015
+	centre_ring.position.y = 0.016
 	var ring_mat := StandardMaterial3D.new()
-	ring_mat.albedo_color = Color(0.9, 0.94, 0.88)
+	ring_mat.albedo_color = line_color
+	ring_mat.roughness = 0.9
 	centre_ring.material_override = ring_mat
 	add_child(centre_ring)
+	for spot_z in [-FIELD_LENGTH / 2.0 + 3.2, FIELD_LENGTH / 2.0 - 3.2]:
+		var spot := _sphere_visual(Vector3(0.0, 0.018, spot_z), 0.085, line_color)
+		spot.scale = Vector3(1.0, 0.08, 1.0)
+		add_child(spot)
+	var centre_spot := _sphere_visual(Vector3(0.0, 0.018, 0.0), 0.085, line_color)
+	centre_spot.scale = Vector3(1.0, 0.08, 1.0)
+	add_child(centre_spot)
 
 func _build_advertising() -> void:
 	# Illuminated-style perimeter boards give the stadium a broadcast-match feel.
@@ -384,9 +427,9 @@ func _build_avatar() -> void:
 	avatar_root.name = "TrackedPlayerBody"
 	xr_origin.add_child(avatar_root)
 	# Stylised footballer silhouette: shirt, shorts, sleeves, socks and boots.
-	avatar_torso = _capsule_visual(Vector3(0.0, -0.42, 0.0), Vector3(0.48, 0.76, 0.44), Color(0.035, 0.20, 0.78))
+	avatar_torso = _capsule_visual(Vector3(0.0, -0.42, 0.0), Vector3(0.56, 0.78, 0.46), Color(0.025, 0.16, 0.68))
 	avatar_root.add_child(avatar_torso)
-	avatar_shorts = _box_visual_node(Vector3(0.43, 0.27, 0.34), Vector3(0.0, 0.82, 0.0), Color(0.035, 0.045, 0.075))
+	avatar_shorts = _box_visual_node(Vector3(0.48, 0.29, 0.37), Vector3(0.0, 0.82, 0.0), Color(0.035, 0.045, 0.075))
 	avatar_root.add_child(avatar_shorts)
 	avatar_left_sleeve = _capsule_visual(Vector3(-0.30, 0.95, 0.0), Vector3(0.19, 0.43, 0.19), Color(0.035, 0.20, 0.78))
 	avatar_left_sleeve.rotation.z = -0.28
@@ -436,7 +479,7 @@ func _build_avatar() -> void:
 	avatar_torso.add_child(collar)
 	var crest := _box_visual_node(Vector3(0.09, 0.12, 0.018), Vector3(-0.14, 0.12, -0.225), Color(0.95, 0.78, 0.18))
 	avatar_torso.add_child(crest)
-	var sponsor := _box_visual_node(Vector3(0.19, 0.16, 0.018), Vector3(0.055, -0.06, -0.226), Color(0.9, 0.93, 1.0))
+	var sponsor := _box_visual_node(Vector3(0.22, 0.12, 0.018), Vector3(0.055, -0.06, -0.236), Color(0.9, 0.93, 1.0))
 	avatar_torso.add_child(sponsor)
 	for sleeve in [avatar_left_sleeve, avatar_right_sleeve]:
 		var cuff := _capsule_visual(Vector3(0.0, -0.17, 0.0), Vector3(0.195, 0.055, 0.195), Color(0.92, 0.92, 0.88))
@@ -477,8 +520,9 @@ func _sphere_visual(at: Vector3, radius: float, tint: Color) -> MeshInstance3D:
 func _fabric_material(tint: Color) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
-	mat.roughness = 0.88
+	mat.roughness = 0.78
 	mat.metallic = 0.0
+	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
 	return mat
 
 func _football_boot_visual(at: Vector3, tint: Color) -> MeshInstance3D:
