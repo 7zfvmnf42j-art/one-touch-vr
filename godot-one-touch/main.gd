@@ -1233,13 +1233,22 @@ func _handle_vr_controls(delta: float) -> void:
 			elif SHOP_ITEMS[selected_item] == "TAKE PHOTO":
 				_capture_photo()
 			elif SHOP_ITEMS[selected_item] == "PLAY":
-				menu_notice = "PLAY\nChoose PLAY TRAINING to practise, or MULTIPLAYER to view online status."
-				_update_menu_text()
+				menu_open = false
+				vr_menu.visible = false
+				match_time = 180.0
+				_reset_ball()
+				score_label.text = "ONE TOUCH  |  KICK-OFF\nMove with the left stick. Turn with the right stick.\nMove each controller to move its matching foot.\nSqueeze that controller's trigger while swinging to kick."
 			elif SHOP_ITEMS[selected_item] == "LOCKER":
-				menu_notice = "LOCKER\nChoose a kit, boots, socks or armband from the list to preview and equip it."
+				selected_item = SHOP_ITEMS.find("Default Kit")
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "SHOP":
-				menu_notice = "SHOP\nBrowse the available starter cosmetics below. More items will be added later."
+				selected_item = SHOP_ITEMS.find("Default Kit")
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "SETTINGS":
+				selected_item = SHOP_ITEMS.find("GRAPHICS: HIGH")
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "MAP SELECT":
+				selected_item = SHOP_ITEMS.find("MAP: MAIN STADIUM")
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "TUTORIAL":
 				tutorial_step = 0
@@ -1614,38 +1623,41 @@ func _animate_player_legs(_stick: Vector2, _delta: float) -> void:
 	var right_hip := Vector3(0.13, hip_height, 0.0)
 	var left_target := Vector3(-0.13, 0.08, 0.0)
 	var right_target := Vector3(0.13, 0.08, 0.0)
+	var left_pose := Basis.IDENTITY
+	var right_pose := Basis.IDENTITY
 
-	# Controller grip pose directly drives the matching virtual foot.
-	# No walking cycle, automatic swing, or gait animation is applied.
+	# Each Quest controller is the direct input for its matching foot.
+	# Neutral hand positions are calibrated into a natural shoulder-width stance.
+	# There is deliberately no automatic walking or kicking animation.
 	if xr_active and left_controller != null and right_controller != null:
-		var hand_rest_height := head_height - 0.55
+		var neutral_hand_height := head_height - 0.55
 		if left_controller.position.length() > 0.12:
 			var tracked_left := avatar_root.to_local(left_controller.global_position)
-			# Translate the tracked hand space into the matching left-foot workspace.
-			# The controller remains the sole source of foot position; no gait animation runs.
 			left_target = Vector3(
-				clampf(-0.13 + tracked_left.x * 1.35, -0.82, -0.045),
-				clampf(0.07 + (tracked_left.y - hand_rest_height) * 1.65, 0.055, 1.35),
-				clampf(tracked_left.z * 1.55, -0.95, 0.72)
+				clampf(-0.13 + (tracked_left.x + 0.25) * 1.35, -0.72, -0.045),
+				clampf(0.07 + (tracked_left.y - neutral_hand_height) * 1.65, 0.055, 1.30),
+				clampf((tracked_left.z + 0.22) * 1.55, -0.82, 0.72)
 			)
+			left_pose = avatar_root.global_transform.basis.inverse() * left_controller.global_transform.basis
 		if right_controller.position.length() > 0.12:
 			var tracked_right := avatar_root.to_local(right_controller.global_position)
-			# Mirror the same controller-to-foot mapping for the right leg.
 			right_target = Vector3(
-				clampf(0.13 + tracked_right.x * 1.35, 0.045, 0.82),
-				clampf(0.07 + (tracked_right.y - hand_rest_height) * 1.65, 0.055, 1.35),
-				clampf(tracked_right.z * 1.55, -0.95, 0.72)
+				clampf(0.13 + (tracked_right.x - 0.25) * 1.35, 0.045, 0.72),
+				clampf(0.07 + (tracked_right.y - neutral_hand_height) * 1.65, 0.055, 1.30),
+				clampf((tracked_right.z + 0.22) * 1.55, -0.82, 0.72)
 			)
+			right_pose = avatar_root.global_transform.basis.inverse() * right_controller.global_transform.basis
 
-	left_target = _limit_ankle_reach(left_hip, left_target, 1.18)
-	right_target = _limit_ankle_reach(right_hip, right_target, 1.18)
+	left_target = _limit_ankle_reach(left_hip, left_target, 1.12)
+	right_target = _limit_ankle_reach(right_hip, right_target, 1.12)
 	left_ankle_smoothed = left_target
 	right_ankle_smoothed = right_target
 	ankles_initialised = true
 
-	# Two rigid visual segments follow the controller-driven ankle positions.
-	var left_knee := left_hip.lerp(left_target, 0.53) + Vector3(0.0, 0.07, 0.035)
-	var right_knee := right_hip.lerp(right_target, 0.53) + Vector3(0.0, 0.07, 0.035)
+	# Two-bone inverse kinematics: knees bend toward a stable forward pole,
+	# while the ankle remains exactly at the tracked controller target.
+	var left_knee := _solve_leg_knee(left_hip, left_target)
+	var right_knee := _solve_leg_knee(right_hip, right_target)
 	_update_leg_segment(left_thigh, left_hip, left_knee)
 	_update_leg_segment(right_thigh, right_hip, right_knee)
 	_update_leg_segment(left_leg, left_knee, left_target)
@@ -1656,12 +1668,27 @@ func _animate_player_legs(_stick: Vector2, _delta: float) -> void:
 		right_knee_joint.position = right_knee
 	if left_foot_visual:
 		left_foot_visual.position = left_target + Vector3(0.0, -0.04, -0.08)
-		left_foot_visual.rotation.x = clampf((left_target.z - left_hip.z) * -0.45, -0.65, 0.65)
-		left_foot_visual.rotation.z = 0.0
+		var left_euler := left_pose.get_euler()
+		left_foot_visual.rotation = Vector3(clampf(left_euler.x, -0.65, 0.65), left_euler.y, clampf(left_euler.z, -0.45, 0.45))
 	if right_foot_visual:
 		right_foot_visual.position = right_target + Vector3(0.0, -0.04, -0.08)
-		right_foot_visual.rotation.x = clampf((right_target.z - right_hip.z) * -0.45, -0.65, 0.65)
-		right_foot_visual.rotation.z = 0.0
+		var right_euler := right_pose.get_euler()
+		right_foot_visual.rotation = Vector3(clampf(right_euler.x, -0.65, 0.65), right_euler.y, clampf(right_euler.z, -0.45, 0.45))
+
+func _solve_leg_knee(hip: Vector3, ankle: Vector3) -> Vector3:
+	var upper_length := 0.53
+	var lower_length := 0.57
+	var offset := ankle - hip
+	var distance := clampf(offset.length(), 0.08, upper_length + lower_length - 0.015)
+	var direction := offset.normalized()
+	var along := (upper_length * upper_length - lower_length * lower_length + distance * distance) / (2.0 * distance)
+	var bend_height := sqrt(maxf(0.0, upper_length * upper_length - along * along))
+	var pole := Vector3(0.0, 0.0, -1.0)
+	var perpendicular := pole - direction * pole.dot(direction)
+	if perpendicular.length() < 0.05:
+		pole = Vector3(1.0, 0.0, 0.0)
+		perpendicular = pole - direction * pole.dot(direction)
+	return hip + direction * along + perpendicular.normalized() * bend_height
 
 func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRController3D, cooldown: float) -> bool:
 	if foot == null or previous == Vector3.ZERO or controller == null or cooldown > 0.0:
