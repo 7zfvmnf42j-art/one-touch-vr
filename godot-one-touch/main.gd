@@ -335,6 +335,7 @@ func _build_vr_menu() -> void:
 	panel_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	panel.material_override = panel_mat
 	vr_menu.add_child(panel)
+	_build_locker_display()
 	menu_label = Label3D.new()
 	var logo := Sprite3D.new()
 	logo.name = "OneTouchVRLogo"
@@ -355,6 +356,23 @@ func _build_vr_menu() -> void:
 	# into an empty stadium with no way to discover the controls.
 	menu_open = true
 	vr_menu.visible = true
+
+func _build_locker_display() -> void:
+	# Compact 3D changing-room dressing around the floating menu.
+	var locker_body := _box_visual_node(Vector3(0.48, 1.28, 0.30), Vector3(1.18, 0.02, 0.16), Color(0.035, 0.055, 0.09))
+	vr_menu.add_child(locker_body)
+	var locker_door := _box_visual_node(Vector3(0.40, 1.18, 0.035), Vector3(1.18, 0.02, -0.015), Color(0.07, 0.12, 0.19))
+	vr_menu.add_child(locker_door)
+	var locker_trim := _box_visual_node(Vector3(0.025, 1.18, 0.045), Vector3(0.98, 0.02, -0.04), Color(0.04, 0.52, 0.95))
+	vr_menu.add_child(locker_trim)
+	var handle := _box_visual_node(Vector3(0.025, 0.16, 0.035), Vector3(1.34, 0.02, -0.06), Color(0.78, 0.84, 0.92))
+	vr_menu.add_child(handle)
+	var bench := _box_visual_node(Vector3(0.78, 0.10, 0.28), Vector3(-0.92, -0.69, 0.12), Color(0.10, 0.13, 0.18))
+	vr_menu.add_child(bench)
+	var bench_leg_a := _box_visual_node(Vector3(0.07, 0.34, 0.07), Vector3(-1.22, -0.91, 0.12), Color(0.055, 0.065, 0.08))
+	vr_menu.add_child(bench_leg_a)
+	var bench_leg_b := _box_visual_node(Vector3(0.07, 0.34, 0.07), Vector3(-0.62, -0.91, 0.12), Color(0.055, 0.065, 0.08))
+	vr_menu.add_child(bench_leg_b)
 
 func _update_menu_text() -> void:
 	if menu_label == null:
