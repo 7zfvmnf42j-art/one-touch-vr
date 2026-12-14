@@ -697,13 +697,19 @@ func _update_avatar_attachment() -> void:
 		avatar_torso.position = Vector3(0.0, head_height - 0.62, 0.0)
 	if avatar_shorts:
 		avatar_shorts.position = Vector3(0.0, head_height - 0.91, 0.0)
+	# In this control scheme the real controller arms drive the virtual legs.
+	# Hide the avatar's rendered arms so they do not appear as duplicate limbs.
 	if avatar_left_sleeve:
+		avatar_left_sleeve.visible = false
 		avatar_left_sleeve.position = Vector3(-0.30, head_height - 0.62, 0.0)
 	if avatar_right_sleeve:
+		avatar_right_sleeve.visible = false
 		avatar_right_sleeve.position = Vector3(0.30, head_height - 0.62, 0.0)
 	if avatar_left_arm:
+		avatar_left_arm.visible = false
 		avatar_left_arm.position = Vector3(-0.36, head_height - 0.90, 0.0)
 	if avatar_right_arm:
+		avatar_right_arm.visible = false
 		avatar_right_arm.position = Vector3(0.36, head_height - 0.90, 0.0)
 	if avatar_neck:
 		avatar_neck.visible = false
@@ -782,6 +788,11 @@ func _animate_player_legs(stick: Vector2, delta: float) -> void:
 	if right_foot_visual:
 		right_foot_visual.position = right_ankle_smoothed + Vector3(0.0, -0.04, -0.08)
 		right_foot_visual.rotation.x = clampf((right_ankle_smoothed.z - right_hip.z) * -0.45, -0.45, 0.45)
+	if avatar_torso:
+		avatar_torso.position.y = head_height - 0.62 + absf(sin(gait_phase * 2.0)) * 0.025 * gait_amount
+		avatar_torso.rotation.z = sin(gait_phase) * 0.018 * gait_amount
+	if avatar_shorts:
+		avatar_shorts.position.y = head_height - 0.91 + absf(sin(gait_phase * 2.0)) * 0.02 * gait_amount
 
 func _limit_ankle_reach(hip: Vector3, ankle: Vector3, max_reach: float) -> Vector3:
 	var offset := ankle - hip
