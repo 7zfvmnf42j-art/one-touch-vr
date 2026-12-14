@@ -399,14 +399,21 @@ func _build_avatar() -> void:
 	avatar_root.add_child(avatar_head)
 	avatar_neck = _capsule_visual(Vector3(0.0, 1.34, 0.0), Vector3(0.13, 0.18, 0.13), Color(0.67, 0.46, 0.34))
 	avatar_root.add_child(avatar_neck)
-	left_thigh = _capsule_visual(Vector3(-0.13, -0.72, 0.0), Vector3(0.19, 0.52, 0.19), Color(0.12, 0.14, 0.2))
+	# Football-style legs: tapered kit shorts, defined socks and a visible knee transition.
+	left_thigh = _cylinder_visual(Vector3(-0.13, -0.72, 0.0), 0.105, 0.155, 0.52, Color(0.035, 0.045, 0.075))
 	avatar_root.add_child(left_thigh)
-	right_thigh = _capsule_visual(Vector3(0.13, -0.72, 0.0), Vector3(0.19, 0.52, 0.19), Color(0.12, 0.14, 0.2))
+	right_thigh = _cylinder_visual(Vector3(0.13, -0.72, 0.0), 0.105, 0.155, 0.52, Color(0.035, 0.045, 0.075))
 	avatar_root.add_child(right_thigh)
-	left_leg = _capsule_visual(Vector3(-0.13, -1.12, 0.0), Vector3(0.145, 0.56, 0.145), Color(0.82, 0.84, 0.89))
+	left_leg = _cylinder_visual(Vector3(-0.13, -1.12, 0.0), 0.105, 0.135, 0.56, Color(0.91, 0.93, 0.96))
 	avatar_root.add_child(left_leg)
-	right_leg = _capsule_visual(Vector3(0.13, -1.12, 0.0), Vector3(0.145, 0.56, 0.145), Color(0.82, 0.84, 0.89))
+	right_leg = _cylinder_visual(Vector3(0.13, -1.12, 0.0), 0.105, 0.135, 0.56, Color(0.91, 0.93, 0.96))
 	avatar_root.add_child(right_leg)
+	# Contrasting sock cuffs and two thin team-colour bands stay attached while the leg tracks.
+	for sock in [left_leg, right_leg]:
+		var cuff := _cylinder_visual(Vector3(0.0, 0.19, 0.0), 0.108, 0.14, 0.075, Color(0.98, 0.98, 1.0))
+		sock.add_child(cuff)
+		var sock_band := _cylinder_visual(Vector3(0.0, 0.12, 0.0), 0.109, 0.137, 0.035, Color(0.035, 0.20, 0.78))
+		sock.add_child(sock_band)
 	left_foot_visual = _box_visual_node(Vector3(0.18, 0.11, 0.32), Vector3(-0.13, -1.38, -0.08), Color(0.035, 0.045, 0.065))
 	avatar_root.add_child(left_foot_visual)
 	right_foot_visual = _box_visual_node(Vector3(0.18, 0.11, 0.32), Vector3(0.13, -1.38, -0.08), Color(0.035, 0.045, 0.065))
@@ -467,6 +474,22 @@ func _sphere_visual(at: Vector3, radius: float, tint: Color) -> MeshInstance3D:
 	visual.position = at
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
+	visual.material_override = mat
+	return visual
+
+func _cylinder_visual(at: Vector3, top_radius: float, bottom_radius: float, height: float, tint: Color) -> MeshInstance3D:
+	var visual := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = top_radius
+	mesh.bottom_radius = bottom_radius
+	mesh.height = height
+	mesh.radial_segments = 16
+	mesh.rings = 2
+	visual.mesh = mesh
+	visual.position = at
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.62
 	visual.material_override = mat
 	return visual
 
@@ -834,6 +857,9 @@ func _update_leg_segment(leg: MeshInstance3D, hip: Vector3, ankle: Vector3) -> v
 	var capsule := leg.mesh as CapsuleMesh
 	if capsule:
 		capsule.height = length + capsule.radius * 2.0
+	var cylinder := leg.mesh as CylinderMesh
+	if cylinder:
+		cylinder.height = length
 	leg.position = (hip + ankle) * 0.5
 	leg.quaternion = Quaternion(Vector3.UP, direction.normalized())
 
