@@ -941,7 +941,7 @@ func _update_vr_menu_pointer() -> void:
 		var beam_vector := Vector3(hit.x, hit.y, -0.105) - local_origin
 		var beam_length := beam_vector.length()
 		vr_menu_pointer_beam.position = local_origin + beam_vector * 0.5
-		vr_menu_pointer_beam.basis = Basis(Vector3.UP, beam_vector.normalized())
+		vr_menu_pointer_beam.basis = Basis(Quaternion(Vector3.UP, beam_vector.normalized()))
 		vr_menu_pointer_beam.scale = Vector3.ONE * Vector3(1.0, beam_length, 1.0)
 	var card_positions := [
 		Vector3(-0.82, 0.28, 0), Vector3(0.82, 0.28, 0),
