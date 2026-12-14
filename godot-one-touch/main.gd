@@ -5,7 +5,7 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots"]
+const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -31,6 +31,15 @@ var opponent_right_arm: MeshInstance3D
 var opponent_gait_phase := 0.0
 var goalkeeper_dive := 0.0
 var player_id := ""
+var player_name := "Player"
+var profile_rating := 50
+var name_editor_open := false
+var name_draft := ""
+var name_char_index := 0
+const NAME_KEYS := ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","SPACE","DELETE","SAVE"]
+var graphics_mode := "HIGH"
+var snap_turn := false
+var audio_enabled := true
 var tutorial_step := -1
 const TUTORIAL_STEPS := ["MOVE: push the LEFT STICK forward and sideways.", "TURN: move the RIGHT STICK left or right.", "LEGS: move each controller to move its matching virtual foot.", "DRIBBLE: use small controlled touches with either foot.", "SHOOT: swing a foot through the ball while squeezing that side trigger.", "AIM: turn toward the target before striking.", "SKILLS: practise alternating feet and changing direction quickly.", "FINISHED: press the trigger to repeat or exit to the locker."]
 var score_label: Label3D
@@ -580,13 +589,23 @@ func _load_player_profile() -> void:
 	var profile := ConfigFile.new()
 	if profile.load("user://player_profile.cfg") == OK:
 		player_id = str(profile.get_value("player", "id", ""))
+		player_name = str(profile.get_value("player", "name", "Player"))
+		profile_rating = int(profile.get_value("player", "rating", 50))
 	if player_id.is_empty():
 		player_id = "OT-" + str(randi_range(100000, 999999))
 		profile.set_value("player", "id", player_id)
+		profile.set_value("player", "name", player_name)
+		profile.set_value("player", "rating", profile_rating)
 		profile.save("user://player_profile.cfg")
 
 func _update_menu_text() -> void:
 	if menu_label == null:
+		return
+	if name_editor_open:
+		var key_list := ""
+		for i in range(NAME_KEYS.size()):
+			key_list += ("▶ " if i == name_char_index else "   ") + NAME_KEYS[i] + ("   " if i % 4 != 3 else "\n")
+		menu_label.text = "ONE TOUCH  |  EDIT PLAYER NAME\n\nNAME: %s_\n\n%s\n\nLEFT STICK: choose key\nRIGHT TRIGGER: enter key\nSAVE to finish" % [name_draft, key_list]
 		return
 	if cc_badges_open:
 		menu_label.text = "ONE TOUCH  |  CREATOR BADGES\n\nBRONZE  |  5,000 views\nSILVER  |  15,000 views\nGOLD  |  40,000 views\nDIAMOND  |  100,000 views\nELITE  |  250,000 views\n\n3+ One Touch videos required.\nViews are checked by staff.\nNo bought or artificial views.\nCC and VERIFIED are separate.\nRIGHT TRIGGER: back"
@@ -609,7 +628,7 @@ func _update_menu_text() -> void:
 	for i in range(SHOP_ITEMS.size()):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH  |  MAIN MENU + LOCKER\nPERFORMANCE HUD UPDATE\nPLAYER ID: %s\nSelected: %s%s\n\nPLAY  •  MULTIPLAYER  •  PROFILE\nCC BADGES  •  VERIFIED  •  TUTORIAL\nLOCKER  •  KITS, BOOTS & COSMETICS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select\nMENU BUTTON: close / open" % [player_id, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH  |  PLAYER HUB\nWelcome, %s\nPLAYER ID: %s   RATING: %d\n\nPLAY  |  LOCKER  |  PROFILE\nSETTINGS  |  SHOP  |  TUTORIAL\n\nSELECTED: %s%s\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select\nMENU BUTTON: close / open" % [player_name, player_id, profile_rating, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -692,7 +711,11 @@ func _handle_vr_controls(delta: float) -> void:
 	var turn_stick := right_controller.get_vector2(&"primary")
 	if menu_open:
 		menu_nav_cooldown = maxf(0.0, menu_nav_cooldown - delta)
-		if menu_nav_cooldown <= 0.0 and absf(stick.y) > 0.65:
+		if menu_nav_cooldown <= 0.0 and name_editor_open and (absf(stick.x) > 0.65 or absf(stick.y) > 0.65):
+			name_char_index = posmod(name_char_index + (1 if stick.x > 0.65 or stick.y > 0.65 else -1), NAME_KEYS.size())
+			menu_nav_cooldown = 0.18
+			_update_menu_text()
+		elif menu_nav_cooldown <= 0.0 and absf(stick.y) > 0.65:
 			if creator_open:
 				creator_selected = posmod(creator_selected + (-1 if stick.y > 0.0 else 1), CREATOR_TYPES.size())
 			else:
@@ -700,7 +723,24 @@ func _handle_vr_controls(delta: float) -> void:
 			menu_nav_cooldown = 0.22
 			_update_menu_text()
 		if trigger_pressed and not trigger_was_pressed:
-			if cc_badges_open or not menu_notice.is_empty():
+			if name_editor_open:
+				var key: String = NAME_KEYS[name_char_index]
+				if key == "SAVE":
+					player_name = name_draft.strip_edges()
+					if player_name.is_empty(): player_name = "Player"
+					var saved_profile := ConfigFile.new()
+					saved_profile.load("user://player_profile.cfg")
+					saved_profile.set_value("player", "name", player_name)
+					saved_profile.save("user://player_profile.cfg")
+					name_editor_open = false
+				elif key == "SPACE":
+					if name_draft.length() < 14: name_draft += " "
+				elif key == "DELETE":
+					name_draft = name_draft.substr(0, max(0, name_draft.length() - 1))
+				else:
+					if name_draft.length() < 14: name_draft += key
+				_update_menu_text()
+			elif cc_badges_open or not menu_notice.is_empty():
 				cc_badges_open = false
 				menu_notice = ""
 				_update_menu_text()
@@ -712,8 +752,28 @@ func _handle_vr_controls(delta: float) -> void:
 			elif creator_open:
 				creator_status = "AI service connection required"
 				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "PLAYER PROFILE":
-				creator_status = "YOUR PLAYER ID: " + player_id
+			elif SHOP_ITEMS[selected_item] == "PLAYER PROFILE" or SHOP_ITEMS[selected_item] == "PROFILE":
+				menu_notice = "PLAYER: %s\nPLAYER ID: %s\nRATING: %d\nGOALS: %d\nChoose EDIT NAME to change your name." % [player_name, player_id, profile_rating, score]
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "EDIT NAME":
+				name_draft = player_name
+				name_char_index = 0
+				name_editor_open = true
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "SETTINGS":
+				menu_notice = "SETTINGS\nGraphics: %s\nTurn: %s\nAudio: %s\nChoose the options in the menu list to change them." % [graphics_mode, "SNAP" if snap_turn else "SMOOTH", "ON" if audio_enabled else "OFF"]
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "GRAPHICS: HIGH" or SHOP_ITEMS[selected_item] == "GRAPHICS: PERFORMANCE":
+				graphics_mode = "PERFORMANCE" if SHOP_ITEMS[selected_item] == "GRAPHICS: HIGH" else "HIGH"
+				menu_notice = "Graphics preset changed to " + graphics_mode + ". Visual quality preset selection saved for this session."
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "TURN COMFORT: SMOOTH" or SHOP_ITEMS[selected_item] == "TURN COMFORT: SNAP":
+				snap_turn = not snap_turn
+				menu_notice = "Turn comfort changed to " + ("SNAP" if snap_turn else "SMOOTH") + ". Snap turning is being prepared; movement currently remains smooth."
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "AUDIO: ON" or SHOP_ITEMS[selected_item] == "AUDIO: OFF":
+				audio_enabled = not audio_enabled
+				menu_notice = "Audio preference set to " + ("ON" if audio_enabled else "OFF") + ". Audio controls will apply when sound is added."
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "CC BADGES":
 				cc_badges_open = true
