@@ -66,12 +66,12 @@ func _ready() -> void:
 		avatar_root.visible = true
 	_update_avatar_attachment()
 	_apply_selected_item()
-	# Start directly in the football match; the shop is optional, not the launch screen.
-	menu_open = false
+	# Launch into the player hub first; training starts from the menu.
+	menu_open = true
 	if vr_menu:
-		vr_menu.visible = false
+		vr_menu.visible = true
 	if score_label:
-		score_label.text = "ONE TOUCH  |  MATCH\nYOU  0 - 0  OPPONENT\n03:00  |  Move: left stick\nKick: swing either foot with trigger"
+		score_label.text = "ONE TOUCH  |  PLAYER HUB\nLocker room\nChoose your kit, then start training."
 
 func _setup_xr() -> void:
 	var xr := XRServer.find_interface("OpenXR")
@@ -96,7 +96,9 @@ func _build_stadium() -> void:
 	_add_pitch_line(Vector3(FIELD_WIDTH / 2.0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_add_pitch_line(Vector3(0, 0.0, 0), Vector3(0.045, 0.025, FIELD_LENGTH))
 	_build_stands()
-	_build_christmas_decorations()
+	_build_pitch_details()
+	_build_advertising()
+	_build_floodlights()
 	_build_goal(Vector3(0, 0, -FIELD_LENGTH / 2.0 + 0.65))
 	_build_goal(Vector3(0, 0, FIELD_LENGTH / 2.0 - 0.65))
 	var world_env := WorldEnvironment.new()
@@ -113,7 +115,7 @@ func _build_stadium() -> void:
 	add_child(sun)
 
 func _build_christmas_decorations() -> void:
-	# Lightweight seasonal dressing: keep the playing surface clear and preserve VR performance.
+	# Legacy seasonal dressing retained for optional event use.
 	for side in [-1.0, 1.0]:
 		for end in [-1.0, 1.0]:
 			var tree := Node3D.new()
@@ -189,6 +191,54 @@ func _build_stands() -> void:
 			_add_box_visual(seats, seat_size, seat_colors[row])
 		var roof := _box_visual_node(Vector3(FIELD_WIDTH + 8.0, 0.22, 5.0), Vector3(0.0, 4.0, end * 18.5), Color(0.035, 0.045, 0.07))
 		add_child(roof)
+
+func _build_pitch_details() -> void:
+	# Subtle alternating mowing bands and proper match markings.
+	for strip in range(10):
+		var strip_mesh := _box_visual_node(Vector3(FIELD_WIDTH - 0.12, 0.006, FIELD_LENGTH / 10.0), Vector3(0.0, -0.012, -FIELD_LENGTH / 2.0 + (float(strip) + 0.5) * FIELD_LENGTH / 10.0), Color(0.10, 0.39, 0.16) if strip % 2 == 0 else Color(0.075, 0.32, 0.13))
+		add_child(strip_mesh)
+	_add_pitch_line(Vector3(0.0, 0.012, 0.0), Vector3(9.15, 0.018, 0.045))
+	_add_pitch_line(Vector3(0.0, 0.012, -FIELD_LENGTH / 2.0 + 3.2), Vector3(15.0, 0.018, 0.045))
+	_add_pitch_line(Vector3(0.0, 0.012, FIELD_LENGTH / 2.0 - 3.2), Vector3(15.0, 0.018, 0.045))
+	_add_pitch_line(Vector3(-7.5, 0.012, -FIELD_LENGTH / 2.0 + 1.6), Vector3(0.045, 0.018, 6.4))
+	_add_pitch_line(Vector3(7.5, 0.012, -FIELD_LENGTH / 2.0 + 1.6), Vector3(0.045, 0.018, 6.4))
+	_add_pitch_line(Vector3(-7.5, 0.012, FIELD_LENGTH / 2.0 - 1.6), Vector3(0.045, 0.018, 6.4))
+	_add_pitch_line(Vector3(7.5, 0.012, FIELD_LENGTH / 2.0 - 1.6), Vector3(0.045, 0.018, 6.4))
+	var centre_ring := MeshInstance3D.new()
+	var ring := TorusMesh.new()
+	ring.inner_radius = 4.48
+	ring.outer_radius = 4.54
+	centre_ring.mesh = ring
+	centre_ring.position.y = 0.015
+	var ring_mat := StandardMaterial3D.new()
+	ring_mat.albedo_color = Color(0.9, 0.94, 0.88)
+	centre_ring.material_override = ring_mat
+	add_child(centre_ring)
+
+func _build_advertising() -> void:
+	# Illuminated-style perimeter boards give the stadium a broadcast-match feel.
+	for side in [-1.0, 1.0]:
+		for section in range(5):
+			var board := _box_visual_node(Vector3(0.08, 0.72, 5.7), Vector3(side * 10.25, 0.48, -12.0 + float(section) * 6.0), Color(0.025, 0.12, 0.22))
+			add_child(board)
+			var stripe := _box_visual_node(Vector3(0.095, 0.055, 5.45), Vector3(side * 10.20, 0.78, -12.0 + float(section) * 6.0), Color(0.05, 0.55, 0.95))
+			add_child(stripe)
+
+func _build_floodlights() -> void:
+	# Four high-mounted floodlight banks; keep light count low for Quest.
+	for side in [-1.0, 1.0]:
+		for end in [-1.0, 1.0]:
+			var mast := _box_visual_node(Vector3(0.18, 5.4, 0.18), Vector3(side * 12.1, 6.5, end * 15.8), Color(0.12, 0.14, 0.19))
+			add_child(mast)
+			var bank := _box_visual_node(Vector3(1.55, 0.48, 0.22), Vector3(side * 12.1, 9.25, end * 15.8), Color(0.72, 0.84, 1.0))
+			add_child(bank)
+			var lamp := OmniLight3D.new()
+			lamp.position = Vector3(side * 12.1, 8.9, end * 15.8)
+			lamp.light_color = Color(0.72, 0.82, 1.0)
+			lamp.light_energy = 1.0
+			lamp.omni_range = 19.0
+			lamp.omni_attenuation = 1.4
+			add_child(lamp)
 
 func _build_goal(center: Vector3) -> void:
 	var depth := 0.12
@@ -508,8 +558,8 @@ func _build_ball() -> void:
 	ball.name = "Football"
 	ball.position = BALL_START
 	ball.mass = 0.43
-	ball.linear_damp = 0.12
-	ball.angular_damp = 0.08
+	ball.linear_damp = 0.035
+	ball.angular_damp = 0.025
 	ball.continuous_cd = true
 	var shape := SphereShape3D.new()
 	shape.radius = 0.11
@@ -528,8 +578,8 @@ func _build_ball() -> void:
 	ball.add_child(visual)
 	add_child(ball)
 	var physics := PhysicsMaterial.new()
-	physics.bounce = 0.48
-	physics.friction = 0.55
+	physics.bounce = 0.62
+	physics.friction = 0.32
 	ball.physics_material_override = physics
 
 func _build_goalkeeper() -> void:
@@ -671,8 +721,11 @@ func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRCont
 	var velocity := (current - previous) / maxf(get_physics_process_delta_time(), 0.001)
 	var offset := ball.global_position - current
 	if offset.length() < 0.48 and velocity.length() > 0.55:
-		var impulse := velocity.normalized() * clampf(velocity.length() * 0.48, 1.2, 8.0)
-		impulse.y = maxf(impulse.y, 0.35)
+		# Transfer foot speed into the ball with controllable power and natural loft.
+		var foot_speed := velocity.length()
+		var impulse := velocity.normalized() * clampf(foot_speed * 0.72, 1.8, 12.5)
+		var upward_speed := maxf(velocity.y, 0.0)
+		impulse.y = clampf(0.55 + upward_speed * 0.42, 0.45, 4.2)
 		ball.apply_central_impulse(impulse)
 		return true
 	return false
