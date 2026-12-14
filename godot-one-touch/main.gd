@@ -74,6 +74,8 @@ var vr_menu: Node3D
 var menu_label: Label3D
 var vr_menu_cards: Array[MeshInstance3D] = []
 var vr_menu_pointer: MeshInstance3D
+var vr_menu_pointer_beam: MeshInstance3D
+var pointer_hovered_item := -1
 var vr_menu_card_items := ["PLAY", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "MULTIPLAYER"]
 var menu_open := false
 var selected_item := 0
@@ -893,25 +895,54 @@ func _build_physical_menu_cards() -> void:
 	vr_menu_pointer.material_override = pointer_mat
 	vr_menu_pointer.visible = false
 	vr_menu.add_child(vr_menu_pointer)
+	vr_menu_pointer_beam = MeshInstance3D.new()
+	var beam_mesh := CylinderMesh.new()
+	beam_mesh.top_radius = 0.004
+	beam_mesh.bottom_radius = 0.006
+	beam_mesh.height = 1.0
+	vr_menu_pointer_beam.mesh = beam_mesh
+	var beam_mat := StandardMaterial3D.new()
+	beam_mat.albedo_color = Color(0.12, 0.78, 1.0, 0.82)
+	beam_mat.emission_enabled = true
+	beam_mat.emission = Color(0.04, 0.35, 0.65)
+	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	vr_menu_pointer_beam.material_override = beam_mat
+	vr_menu_pointer_beam.visible = false
+	vr_menu.add_child(vr_menu_pointer_beam)
 
 func _update_vr_menu_pointer() -> void:
+	pointer_hovered_item = -1
 	if not menu_open or right_controller == null or vr_menu_cards.is_empty():
 		if vr_menu_pointer:
 			vr_menu_pointer.visible = false
+		if vr_menu_pointer_beam:
+			vr_menu_pointer_beam.visible = false
 		return
+	# Cast from the right controller's forward axis onto the front face of the
+	# menu tiles. The beam and end-dot are both drawn in menu-local space.
 	var local_origin := vr_menu.to_local(right_controller.global_position)
 	var local_direction := vr_menu.global_basis.inverse() * (-right_controller.global_transform.basis.z)
 	if absf(local_direction.z) < 0.0001:
 		vr_menu_pointer.visible = false
+		vr_menu_pointer_beam.visible = false
 		return
-	var distance := -0.10 - local_origin.z
-	distance /= local_direction.z
+	var distance := (-0.105 - local_origin.z) / local_direction.z
 	if distance <= 0.0:
 		vr_menu_pointer.visible = false
+		vr_menu_pointer_beam.visible = false
 		return
 	var hit := local_origin + local_direction * distance
-	vr_menu_pointer.position = Vector3(hit.x, hit.y, -0.115)
-	vr_menu_pointer.visible = hit.x >= -1.45 and hit.x <= 1.45 and hit.y <= -0.58 and hit.y >= -1.22
+	var panel_hit := hit.x >= -1.62 and hit.x <= 1.62 and hit.y >= -1.25 and hit.y <= 1.18
+	vr_menu_pointer.position = Vector3(hit.x, hit.y, -0.125)
+	vr_menu_pointer.visible = panel_hit
+	vr_menu_pointer_beam.visible = panel_hit
+	if panel_hit:
+		var beam_vector := Vector3(hit.x, hit.y, -0.105) - local_origin
+		var beam_length := beam_vector.length()
+		vr_menu_pointer_beam.position = local_origin + beam_vector * 0.5
+		vr_menu_pointer_beam.basis = Basis(Vector3.UP, beam_vector.normalized())
+		vr_menu_pointer_beam.scale = Vector3.ONE * Vector3(1.0, beam_length, 1.0)
 	var card_positions := [
 		Vector3(-1.12, -0.72, 0), Vector3(-0.38, -0.72, 0),
 		Vector3(0.36, -0.72, 0), Vector3(1.10, -0.72, 0),
@@ -920,10 +951,11 @@ func _update_vr_menu_pointer() -> void:
 	]
 	for i in range(card_positions.size()):
 		var p: Vector3 = card_positions[i]
-		var over := absf(hit.x - p.x) <= 0.36 and absf(hit.y - p.y) <= 0.17
+		var over := panel_hit and absf(hit.x - p.x) <= 0.34 and absf(hit.y - p.y) <= 0.145
 		var mat := vr_menu_cards[i].material_override as StandardMaterial3D
-		mat.albedo_color = Color(0.08, 0.38, 0.58) if over else Color(0.055, 0.13, 0.22)
+		mat.albedo_color = Color(0.04, 0.48, 0.72) if over else Color(0.055, 0.13, 0.22)
 		if over:
+			pointer_hovered_item = i
 			selected_item = SHOP_ITEMS.find(vr_menu_card_items[i])
 			if selected_item < 0:
 				selected_item = 0
@@ -1058,7 +1090,7 @@ func _update_menu_text() -> void:
 			creator_list += prefix + CREATOR_TYPES[i] + "\n"
 		menu_label.text = "ONE TOUCH VR  |  TEAM AI CREATOR\n\nCreate designs for your own team.\nTeam ownership will be required.\n\n%s\n\nSTATUS: %s\n\nAI generation will activate\nafter the secure AI service is connected.\nLEFT STICK: browse\nMENU BUTTON: back / close" % [creator_list, creator_status]
 		return
-	var current_item := SHOP_ITEMS[selected_item]
+	var current_item: String = SHOP_ITEMS[selected_item]
 	menu_label.position = Vector3(-1.48, 0.78, -0.105)
 	menu_label.font_size = 22
 	menu_label.text = "ONE TOUCH  |  %s\n%s   •   ID %s   •   RATING %d\nMAP: %s\n\nPOINT AT A TILE AND PRESS RIGHT TRIGGER\nLEFT STICK: browse   |   A/B: close" % [current_item, player_name, player_id, profile_rating, active_map]
@@ -1158,7 +1190,9 @@ func _handle_vr_controls(delta: float) -> void:
 				selected_item = posmod(selected_item + (-1 if stick.y > 0.0 else 1), SHOP_ITEMS.size())
 			menu_nav_cooldown = 0.22
 			_update_menu_text()
-		if trigger_pressed and not trigger_was_pressed:
+		if trigger_pressed and not trigger_was_pressed and (not vr_menu_pointer.visible or pointer_hovered_item >= 0):
+			if pointer_hovered_item >= 0:
+				selected_item = SHOP_ITEMS.find(vr_menu_card_items[pointer_hovered_item])
 			if name_editor_open:
 				var key: String = NAME_KEYS[name_char_index]
 				if key == "SAVE":
