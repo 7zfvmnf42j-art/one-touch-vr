@@ -42,7 +42,6 @@ var snap_turn := false
 var audio_enabled := true
 var active_map := "MAIN STADIUM"
 var snap_turn_cooldown := 0.0
-const SNAP_TURN_DEGREES :=  snap_turn_degrees_placeholder
 var pitch_surface: MeshInstance3D
 var map_decorations: Node3D
 var tutorial_step := -1
@@ -861,6 +860,9 @@ func _apply_map_selection(map_name: String) -> void:
 	if pitch_surface and pitch_surface.material_override is StandardMaterial3D:
 		var pitch_mat := pitch_surface.material_override as StandardMaterial3D
 		pitch_mat.albedo_color = Color(0.08, 0.34, 0.13) if map_name != "CHRISTMAS CUP" else Color(0.78, 0.84, 0.88)
+	for section in find_children("*", "StaticBody3D", true, false):
+		if section.name in ["SideStandTier", "SideSeats", "EndStandTier", "EndSeats"]:
+			section.visible = map_name != "TRAINING GROUND"
 	if map_decorations:
 		for child in map_decorations.get_children():
 			child.queue_free()
