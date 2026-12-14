@@ -773,7 +773,9 @@ func _build_vr_menu() -> void:
 	logo.position = Vector3(0.0, 1.48, -0.045)
 	logo.shaded = false
 	vr_menu.add_child(logo)
-	menu_label.posifunc _build_halftime_boot(controller: XRController3D) -> MeshInstance3D:
+	menu_label.position = Vector3(-1.48, 0.93, -0.035)
+
+func _build_halftime_boot(controller: XRController3D) -> MeshInstance3D:
 	# Ported from HALFTIME's GodotProject/scripts/main.gd.
 	# Boot follows its controller directly, including full movement and rotation.
 	var boot_root := Node3D.new()
@@ -802,7 +804,6 @@ func _make_boot_material(tint: Color) -> StandardMaterial3D:
 	material.roughness = 0.68
 	return material
 
-tion = Vector3(-1.48, 0.93, -0.035)
 	menu_label.font_size = 34
 	menu_label.pixel_size = 0.00175
 	menu_label.modulate = Color(0.95, 0.97, 1.0)
