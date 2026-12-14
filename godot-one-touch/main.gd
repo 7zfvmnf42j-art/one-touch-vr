@@ -787,7 +787,7 @@ func _build_vr_menu() -> void:
 	_build_vr_lobby_environment()
 	var panel := MeshInstance3D.new()
 	var panel_mesh := BoxMesh.new()
-	panel_mesh.size = Vector3(3.25, 2.45, 0.05)
+	panel_mesh.size = Vector3(3.25, 3.55, 0.05)
 	panel.mesh = panel_mesh
 	var panel_mat := StandardMaterial3D.new()
 	panel_mat.albedo_color = Color(0.025, 0.045, 0.08, 0.96)
@@ -801,12 +801,12 @@ func _build_vr_menu() -> void:
 	logo.name = "OneTouchVRLogo"
 	logo.texture = load("res://one_touch_logo.svg") as Texture2D
 	logo.pixel_size = 0.00145
-	logo.position = Vector3(0.0, 0.31, -0.045)
+	logo.position = Vector3(0.0, 1.48, -0.045)
 	logo.shaded = false
 	vr_menu.add_child(logo)
-	menu_label.position = Vector3(-1.52, 0.08, -0.035)
-	menu_label.font_size = 25
-	menu_label.pixel_size = 0.00145
+	menu_label.position = Vector3(-1.48, 0.93, -0.035)
+	menu_label.font_size = 34
+	menu_label.pixel_size = 0.00175
 	menu_label.modulate = Color(0.95, 0.97, 1.0)
 	menu_label.text = "PLAYER  |  SHOP\n\nPLAYER PREVIEW\nBlue home kit\n\nSHOP ITEMS"
 	vr_menu.add_child(menu_label)
@@ -859,15 +859,15 @@ func _build_vr_lobby_environment() -> void:
 func _build_physical_menu_cards() -> void:
 	# Eight large, physical menu tiles arranged as a two-row VR control deck.
 	var card_positions := [
-		Vector3(-1.12, -0.72, -0.075), Vector3(-0.38, -0.72, -0.075),
-		Vector3(0.36, -0.72, -0.075), Vector3(1.10, -0.72, -0.075),
-		Vector3(-1.12, -1.06, -0.075), Vector3(-0.38, -1.06, -0.075),
-		Vector3(0.36, -1.06, -0.075), Vector3(1.10, -1.06, -0.075)
+		Vector3(-0.82, 0.28, -0.075), Vector3(0.82, 0.28, -0.075),
+		Vector3(-0.82, -0.32, -0.075), Vector3(0.82, -0.32, -0.075),
+		Vector3(-0.82, -0.92, -0.075), Vector3(0.82, -0.92, -0.075),
+		Vector3(-0.82, -1.52, -0.075), Vector3(0.82, -1.52, -0.075)
 	]
 	for i in range(vr_menu_card_items.size()):
 		var card := MeshInstance3D.new()
 		var card_mesh := BoxMesh.new()
-		card_mesh.size = Vector3(0.66, 0.29, 0.045)
+		card_mesh.size = Vector3(1.48, 0.48, 0.055)
 		card.mesh = card_mesh
 		card.position = card_positions[i]
 		var mat := StandardMaterial3D.new()
@@ -877,9 +877,9 @@ func _build_physical_menu_cards() -> void:
 		vr_menu.add_child(card)
 		var text_label := Label3D.new()
 		text_label.text = vr_menu_card_items[i]
-		text_label.font_size = 22
-		text_label.pixel_size = 0.0012
-		text_label.position = Vector3(-0.30, -0.065, -0.03)
+		text_label.font_size = 36
+		text_label.pixel_size = 0.00165
+		text_label.position = Vector3(-0.68, -0.105, -0.036)
 		text_label.modulate = Color(0.96, 0.98, 1.0)
 		card.add_child(text_label)
 		vr_menu_cards.append(card)
@@ -933,7 +933,7 @@ func _update_vr_menu_pointer() -> void:
 		vr_menu_pointer_beam.visible = false
 		return
 	var hit := local_origin + local_direction * distance
-	var panel_hit := hit.x >= -1.62 and hit.x <= 1.62 and hit.y >= -1.25 and hit.y <= 1.18
+	var panel_hit := hit.x >= -1.62 and hit.x <= 1.62 and hit.y >= -1.78 and hit.y <= 1.72
 	vr_menu_pointer.position = Vector3(hit.x, hit.y, -0.125)
 	vr_menu_pointer.visible = panel_hit
 	vr_menu_pointer_beam.visible = panel_hit
@@ -944,14 +944,14 @@ func _update_vr_menu_pointer() -> void:
 		vr_menu_pointer_beam.basis = Basis(Vector3.UP, beam_vector.normalized())
 		vr_menu_pointer_beam.scale = Vector3.ONE * Vector3(1.0, beam_length, 1.0)
 	var card_positions := [
-		Vector3(-1.12, -0.72, 0), Vector3(-0.38, -0.72, 0),
-		Vector3(0.36, -0.72, 0), Vector3(1.10, -0.72, 0),
-		Vector3(-1.12, -1.06, 0), Vector3(-0.38, -1.06, 0),
-		Vector3(0.36, -1.06, 0), Vector3(1.10, -1.06, 0)
+		Vector3(-0.82, 0.28, 0), Vector3(0.82, 0.28, 0),
+		Vector3(-0.82, -0.32, 0), Vector3(0.82, -0.32, 0),
+		Vector3(-0.82, -0.92, 0), Vector3(0.82, -0.92, 0),
+		Vector3(-0.82, -1.52, 0), Vector3(0.82, -1.52, 0)
 	]
 	for i in range(card_positions.size()):
 		var p: Vector3 = card_positions[i]
-		var over := panel_hit and absf(hit.x - p.x) <= 0.34 and absf(hit.y - p.y) <= 0.145
+		var over := panel_hit and absf(hit.x - p.x) <= 0.74 and absf(hit.y - p.y) <= 0.24
 		var mat := vr_menu_cards[i].material_override as StandardMaterial3D
 		mat.albedo_color = Color(0.04, 0.48, 0.72) if over else Color(0.055, 0.13, 0.22)
 		if over:
@@ -1091,9 +1091,10 @@ func _update_menu_text() -> void:
 		menu_label.text = "ONE TOUCH VR  |  TEAM AI CREATOR\n\nCreate designs for your own team.\nTeam ownership will be required.\n\n%s\n\nSTATUS: %s\n\nAI generation will activate\nafter the secure AI service is connected.\nLEFT STICK: browse\nMENU BUTTON: back / close" % [creator_list, creator_status]
 		return
 	var current_item: String = SHOP_ITEMS[selected_item]
-	menu_label.position = Vector3(-1.48, 0.78, -0.105)
-	menu_label.font_size = 22
-	menu_label.text = "ONE TOUCH  |  %s\n%s   •   ID %s   •   RATING %d\nMAP: %s\n\nPOINT AT A TILE AND PRESS RIGHT TRIGGER\nLEFT STICK: browse   |   A/B: close" % [current_item, player_name, player_id, profile_rating, active_map]
+	menu_label.position = Vector3(-1.46, 0.94, -0.105)
+	menu_label.font_size = 32
+	menu_label.pixel_size = 0.00165
+	menu_label.text = "PLAYER HUB     %s   |   %d OVR\n%s   •   %s   •   %s" % [player_name, profile_rating, current_item, player_id, active_map]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
