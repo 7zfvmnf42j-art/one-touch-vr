@@ -802,7 +802,7 @@ func _build_vr_menu() -> void:
 	logo.position = Vector3(0.0, 0.31, -0.045)
 	logo.shaded = false
 	vr_menu.add_child(logo)
-	menu_label.position = Vector3(-1.52, -0.18, -0.035)
+	menu_label.position = Vector3(-1.52, 0.08, -0.035)
 	menu_label.font_size = 25
 	menu_label.pixel_size = 0.00145
 	menu_label.modulate = Color(0.95, 0.97, 1.0)
@@ -857,10 +857,10 @@ func _build_vr_lobby_environment() -> void:
 func _build_physical_menu_cards() -> void:
 	# Eight large, physical menu tiles arranged as a two-row VR control deck.
 	var card_positions := [
-		Vector3(-1.12, -0.78, -0.075), Vector3(-0.38, -0.78, -0.075),
-		Vector3(0.36, -0.78, -0.075), Vector3(1.10, -0.78, -0.075),
-		Vector3(-1.12, -1.15, -0.075), Vector3(-0.38, -1.15, -0.075),
-		Vector3(0.36, -1.15, -0.075), Vector3(1.10, -1.15, -0.075)
+		Vector3(-1.12, -0.72, -0.075), Vector3(-0.38, -0.72, -0.075),
+		Vector3(0.36, -0.72, -0.075), Vector3(1.10, -0.72, -0.075),
+		Vector3(-1.12, -1.06, -0.075), Vector3(-0.38, -1.06, -0.075),
+		Vector3(0.36, -1.06, -0.075), Vector3(1.10, -1.06, -0.075)
 	]
 	for i in range(vr_menu_card_items.size()):
 		var card := MeshInstance3D.new()
@@ -908,12 +908,12 @@ func _update_vr_menu_pointer() -> void:
 		return
 	var hit := local_origin + local_direction * distance
 	vr_menu_pointer.position = Vector3(hit.x, hit.y, -0.11)
-	vr_menu_pointer.visible = hit.x >= -1.45 and hit.x <= 1.45 and hit.y <= -0.58 and hit.y >= -1.36
+	vr_menu_pointer.visible = hit.x >= -1.45 and hit.x <= 1.45 and hit.y <= -0.58 and hit.y >= -1.22
 	var card_positions := [
-		Vector3(-1.12, -0.78, 0), Vector3(-0.38, -0.78, 0),
-		Vector3(0.36, -0.78, 0), Vector3(1.10, -0.78, 0),
-		Vector3(-1.12, -1.15, 0), Vector3(-0.38, -1.15, 0),
-		Vector3(0.36, -1.15, 0), Vector3(1.10, -1.15, 0)
+		Vector3(-1.12, -0.72, 0), Vector3(-0.38, -0.72, 0),
+		Vector3(0.36, -0.72, 0), Vector3(1.10, -0.72, 0),
+		Vector3(-1.12, -1.06, 0), Vector3(-0.38, -1.06, 0),
+		Vector3(0.36, -1.06, 0), Vector3(1.10, -1.06, 0)
 	]
 	for i in range(card_positions.size()):
 		var p: Vector3 = card_positions[i]
@@ -1056,10 +1056,12 @@ func _update_menu_text() -> void:
 		menu_label.text = "ONE TOUCH VR  |  TEAM AI CREATOR\n\nCreate designs for your own team.\nTeam ownership will be required.\n\n%s\n\nSTATUS: %s\n\nAI generation will activate\nafter the secure AI service is connected.\nLEFT STICK: browse\nMENU BUTTON: back / close" % [creator_list, creator_status]
 		return
 	var catalogue := ""
-	for i in range(SHOP_ITEMS.size()):
+	var first_option := maxi(0, selected_item - 3)
+	var last_option := mini(SHOP_ITEMS.size(), first_option + 7)
+	for i in range(first_option, last_option):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH  |  PLAYER HUB\nWelcome, %s\nPLAYER ID: %s   RATING: %d\nMAP: %s\nPLAY  |  LOCKER  |  PROFILE\nSETTINGS  |  SHOP  |  TUTORIAL\n\nSELECTED: %s%s\n%s\nPOINT AT A LARGE TILE + SQUEEZE TRIGGER\nLEFT STICK: browse all options\nLOOK AROUND: explore the 3D changing room\nMENU BUTTON: close / open" % [player_name, player_id, profile_rating, active_map, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH  |  PLAYER HUB\nWELCOME, %s\nID: %s   RATING: %d\nMAP: %s\n\nOPTIONS  (%d-%d OF %d)\n%s\nSELECTED: %s%s\nPOINT AT A TILE + TRIGGER\nLEFT STICK: browse options" % [player_name, player_id, profile_rating, active_map, first_option + 1, last_option, SHOP_ITEMS.size(), catalogue, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else ""]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
