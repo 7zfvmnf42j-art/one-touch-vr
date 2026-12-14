@@ -49,6 +49,7 @@ const TUTORIAL_STEPS := ["MOVE: push the LEFT STICK forward and sideways.", "TUR
 var score_label: Label3D
 var fps_label: Label3D
 var fps_update_timer := 0.0
+var network_poll_timer := 0.0
 var xr_active := false
 var xr_origin: XROrigin3D
 var xr_camera: XRCamera3D
@@ -859,6 +860,24 @@ func _load_player_profile() -> void:
 		profile.save("user://player_profile.cfg")
 
 
+func _apply_graphics_preset() -> void:
+	var performance := graphics_mode == "PERFORMANCE"
+	for node in find_children("*", "MultiMeshInstance3D", true, false):
+		var crowd := node as MultiMeshInstance3D
+		if crowd and crowd.multimesh:
+			crowd.visible_instance_count = maxi(12, int(crowd.multimesh.instance_count * (0.35 if performance else 1.0)))
+	for node in find_children("*", "OmniLight3D", true, false):
+		var lamp := node as OmniLight3D
+		if lamp:
+			lamp.visible = not performance
+	for node in find_children("*", "DirectionalLight3D", true, false):
+		var sun := node as DirectionalLight3D
+		if sun:
+			sun.shadow_enabled = not performance
+	for node in find_children("*", "GPUParticles3D", true, false):
+		var particles := node as GPUParticles3D
+		if particles:
+			particles.amount = 55 if performance else 180
 func _apply_map_selection(map_name: String) -> void:
 	active_map = map_name
 	if pitch_surface and pitch_surface.material_override is StandardMaterial3D:
@@ -1083,7 +1102,8 @@ func _handle_vr_controls(delta: float) -> void:
 				_apply_map_selection(SHOP_ITEMS[selected_item].trim_prefix("MAP: "))
 			elif SHOP_ITEMS[selected_item] == "GRAPHICS: HIGH" or SHOP_ITEMS[selected_item] == "GRAPHICS: PERFORMANCE":
 				graphics_mode = "HIGH" if SHOP_ITEMS[selected_item] == "GRAPHICS: HIGH" else "PERFORMANCE"
-				menu_notice = "Graphics preset changed to " + graphics_mode + ". Visual quality preset selection saved for this session."
+				_apply_graphics_preset()
+				menu_notice = "Graphics preset changed to " + graphics_mode + ". Performance mode reduces crowd detail, particles and dynamic lighting."
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "TURN COMFORT: SMOOTH" or SHOP_ITEMS[selected_item] == "TURN COMFORT: SNAP":
 				snap_turn = SHOP_ITEMS[selected_item] == "TURN COMFORT: SNAP"
@@ -1466,9 +1486,14 @@ func _process(delta: float) -> void:
 	_update_fps_monitor(delta)
 	_handle_vr_controls(delta)
 	_update_legs_from_player_motion(delta)
-	_update_goalkeeper(delta)
-	_update_opponent_player(delta)
-	_poll_online_network(delta)
+	if not menu_open:
+		_update_goalkeeper(delta)
+		_update_opponent_player(delta)
+	if not online_room_id.is_empty():
+		network_poll_timer += delta
+		if network_poll_timer >= 0.016:
+			_poll_online_network(network_poll_timer)
+			network_poll_timer = 0.0
 	if not menu_open and match_time > 0.0:
 		match_time = maxf(0.0, match_time - delta)
 		if score_label:
