@@ -961,7 +961,7 @@ func _apply_graphics_preset() -> void:
 	for node in find_children("*", "MultiMeshInstance3D", true, false):
 		var crowd := node as MultiMeshInstance3D
 		if crowd and crowd.multimesh:
-			crowd.visible_instance_count = maxi(12, int(crowd.multimesh.instance_count * (0.35 if performance else 1.0)))
+			crowd.multimesh.visible_instance_count = maxi(12, int(crowd.multimesh.instance_count * (0.35 if performance else 1.0)))
 	for node in find_children("*", "OmniLight3D", true, false):
 		var lamp := node as OmniLight3D
 		if lamp:
