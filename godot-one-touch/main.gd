@@ -873,7 +873,7 @@ func _apply_map_selection(map_name: String) -> void:
 					map_decorations.add_child(tree)
 					var topper := _sphere_visual(Vector3(side * 11.4, 2.12, z), 0.12, Color(0.92, 0.72, 0.12))
 					map_decorations.add_child(topper)
-				var light := _sphere_visual(Vector3(side * 11.4, 1.45, z + 0.2), 0.07, Color(0.9, 0.08, 0.08) if int(absf(z)) % 2 == 0 else Color(0.95, 0.82, 0.18))
+					var light := _sphere_visual(Vector3(side * 11.4, 1.45, z + 0.2), 0.07, Color(0.9, 0.08, 0.08) if int(absf(z)) % 2 == 0 else Color(0.95, 0.82, 0.18))
 					map_decorations.add_child(light)
 	menu_notice = "MAP SELECTED: " + active_map + "\nThe selected pitch theme is now active."
 	_update_menu_text()
