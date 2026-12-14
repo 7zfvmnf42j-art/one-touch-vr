@@ -677,18 +677,18 @@ func _build_avatar() -> void:
 	avatar_neck = _capsule_visual(Vector3(0.0, 1.34, 0.0), Vector3(0.13, 0.18, 0.13), Color(0.67, 0.46, 0.34))
 	avatar_root.add_child(avatar_neck)
 	# Football-style legs: tapered kit shorts, defined socks and a visible knee transition.
-	left_thigh = _cylinder_visual(Vector3(-0.13, -0.72, 0.0), 0.105, 0.155, 0.52, Color(0.035, 0.045, 0.075))
+	left_thigh = _cylinder_visual(Vector3(-0.13, -0.72, 0.0), 0.065, 0.085, 0.52, Color(0.035, 0.045, 0.075))
 	avatar_root.add_child(left_thigh)
-	right_thigh = _cylinder_visual(Vector3(0.13, -0.72, 0.0), 0.105, 0.155, 0.52, Color(0.035, 0.045, 0.075))
+	right_thigh = _cylinder_visual(Vector3(0.13, -0.72, 0.0), 0.065, 0.085, 0.52, Color(0.035, 0.045, 0.075))
 	avatar_root.add_child(right_thigh)
-	left_leg = _cylinder_visual(Vector3(-0.13, -1.12, 0.0), 0.105, 0.135, 0.56, Color(0.91, 0.93, 0.96))
+	left_leg = _cylinder_visual(Vector3(-0.13, -1.12, 0.0), 0.062, 0.078, 0.56, Color(0.91, 0.93, 0.96))
 	avatar_root.add_child(left_leg)
-	right_leg = _cylinder_visual(Vector3(0.13, -1.12, 0.0), 0.105, 0.135, 0.56, Color(0.91, 0.93, 0.96))
+	right_leg = _cylinder_visual(Vector3(0.13, -1.12, 0.0), 0.062, 0.078, 0.56, Color(0.91, 0.93, 0.96))
 	avatar_root.add_child(right_leg)
 	# Defined knee joints help the two-part tracked legs read clearly in VR.
-	left_knee_joint = _sphere_visual(Vector3(-0.13, -0.91, -0.012), 0.115, Color(0.12, 0.13, 0.17))
+	left_knee_joint = _sphere_visual(Vector3(-0.13, -0.91, -0.012), 0.078, Color(0.12, 0.13, 0.17))
 	avatar_root.add_child(left_knee_joint)
-	right_knee_joint = _sphere_visual(Vector3(0.13, -0.91, -0.012), 0.115, Color(0.12, 0.13, 0.17))
+	right_knee_joint = _sphere_visual(Vector3(0.13, -0.91, -0.012), 0.078, Color(0.12, 0.13, 0.17))
 	avatar_root.add_child(right_knee_joint)
 	# Contrasting sock cuffs and two thin team-colour bands stay attached while the leg tracks.
 	for sock in [left_leg, right_leg]:
@@ -1478,7 +1478,8 @@ func _update_opponent_player(delta: float) -> void:
 	if opponent_player == null or ball == null or match_time <= 0.0:
 		return
 	opponent_kick_cooldown = maxf(0.0, opponent_kick_cooldown - delta)
-	var target := Vector3(clampf(ball.global_position.x, -FIELD_WIDTH * 0.42, FIELD_WIDTH * 0.42), 0.0, clampf(ball.global_position.z + 1.0, -10.0, 10.0))
+	var predicted_ball := ball.global_position + ball.linear_velocity * 0.22
+	var target := Vector3(clampf(predicted_ball.x, -FIELD_WIDTH * 0.42, FIELD_WIDTH * 0.42), 0.0, clampf(predicted_ball.z + 1.15, -10.0, 10.0))
 	var distance := opponent_player.global_position.distance_to(target)
 	var speed := 2.25 if distance > 1.0 else 0.8
 	opponent_player.global_position = opponent_player.global_position.move_toward(target, speed * delta)
