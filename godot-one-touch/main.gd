@@ -5,7 +5,7 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "START TRAINING"]
+const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "TAKE PHOTO", "START TRAINING"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -486,6 +486,27 @@ func _build_vr_menu() -> void:
 	menu_open = true
 	vr_menu.visible = true
 
+
+func _capture_photo() -> void:
+	# Save a clean in-game viewpoint capture inside One Touch app storage.
+	# Quest Gallery export requires a native Android MediaStore bridge.
+	var was_visible := vr_menu.visible
+	vr_menu.visible = false
+	await get_tree().process_frame
+	var photo := get_viewport().get_texture().get_image()
+	var folder := "user://photos"
+	var dir_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	if dir_error != OK and dir_error != ERR_ALREADY_EXISTS:
+		creator_status = "PHOTO SAVE FAILED"
+	else:
+		var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
+		var path := folder + "/OneTouch_" + stamp + ".png"
+		var save_error := photo.save_png(path)
+		creator_status = "PHOTO SAVED: " + path if save_error == OK else "PHOTO SAVE FAILED"
+	vr_menu.visible = was_visible
+	menu_open = was_visible
+	_update_menu_text()
+
 func _build_locker_display() -> void:
 	# Compact 3D changing-room dressing around the floating menu.
 	var locker_body := _box_visual_node(Vector3(0.48, 1.28, 0.30), Vector3(1.18, 0.02, 0.16), Color(0.035, 0.055, 0.09))
@@ -584,6 +605,8 @@ func _handle_vr_controls(delta: float) -> void:
 			if creator_open:
 				creator_status = "AI service connection required"
 				_update_menu_text()
+			elif selected_item == SHOP_ITEMS.size() - 2:
+				_capture_photo()
 			elif selected_item == SHOP_ITEMS.size() - 1:
 				menu_open = false
 				vr_menu.visible = false
