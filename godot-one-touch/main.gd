@@ -283,18 +283,42 @@ func _build_avatar() -> void:
 	avatar_root = Node3D.new()
 	avatar_root.name = "TrackedPlayerBody"
 	xr_origin.add_child(avatar_root)
-	avatar_torso = _capsule_visual(Vector3(0.0, -0.42, 0.0), Vector3(0.42, 0.72, 0.42), Color(0.08, 0.22, 0.78))
+	# Stylised footballer silhouette: shirt, shorts, sleeves, socks and boots.
+	avatar_torso = _capsule_visual(Vector3(0.0, -0.42, 0.0), Vector3(0.48, 0.76, 0.44), Color(0.035, 0.20, 0.78))
 	avatar_root.add_child(avatar_torso)
+	var shorts := _box_visual_node(Vector3(0.43, 0.27, 0.34), Vector3(0.0, -0.88, 0.0), Color(0.035, 0.045, 0.075))
+	avatar_root.add_child(shorts)
+	var left_sleeve := _capsule_visual(Vector3(-0.30, -0.40, 0.0), Vector3(0.19, 0.43, 0.19), Color(0.035, 0.20, 0.78))
+	left_sleeve.rotation.z = -0.28
+	avatar_root.add_child(left_sleeve)
+	var right_sleeve := _capsule_visual(Vector3(0.30, -0.40, 0.0), Vector3(0.19, 0.43, 0.19), Color(0.035, 0.20, 0.78))
+	right_sleeve.rotation.z = 0.28
+	avatar_root.add_child(right_sleeve)
+	var left_arm := _capsule_visual(Vector3(-0.36, -0.72, 0.0), Vector3(0.105, 0.40, 0.105), Color(0.67, 0.46, 0.34))
+	left_arm.rotation.z = -0.12
+	avatar_root.add_child(left_arm)
+	var right_arm := _capsule_visual(Vector3(0.36, -0.72, 0.0), Vector3(0.105, 0.40, 0.105), Color(0.67, 0.46, 0.34))
+	right_arm.rotation.z = 0.12
+	avatar_root.add_child(right_arm)
 	avatar_head = _sphere_visual(Vector3(0.0, 0.08, 0.0), 0.16, Color(0.72, 0.52, 0.38))
 	avatar_root.add_child(avatar_head)
-	left_leg = _capsule_visual(Vector3(-0.13, -1.02, 0.0), Vector3(0.15, 0.66, 0.15), Color(0.12, 0.12, 0.16))
+	var neck := _capsule_visual(Vector3(0.0, -0.08, 0.0), Vector3(0.13, 0.18, 0.13), Color(0.67, 0.46, 0.34))
+	avatar_root.add_child(neck)
+	left_leg = _capsule_visual(Vector3(-0.13, -1.02, 0.0), Vector3(0.15, 0.66, 0.15), Color(0.82, 0.84, 0.89))
 	avatar_root.add_child(left_leg)
-	right_leg = _capsule_visual(Vector3(0.13, -1.02, 0.0), Vector3(0.15, 0.66, 0.15), Color(0.12, 0.12, 0.16))
+	right_leg = _capsule_visual(Vector3(0.13, -1.02, 0.0), Vector3(0.15, 0.66, 0.15), Color(0.82, 0.84, 0.89))
 	avatar_root.add_child(right_leg)
-	left_foot_visual = _box_visual_node(Vector3(0.17, 0.10, 0.30), Vector3(-0.13, -1.38, -0.08), Color(0.04, 0.04, 0.05))
+	left_foot_visual = _box_visual_node(Vector3(0.18, 0.11, 0.32), Vector3(-0.13, -1.38, -0.08), Color(0.035, 0.045, 0.065))
 	avatar_root.add_child(left_foot_visual)
-	right_foot_visual = _box_visual_node(Vector3(0.17, 0.10, 0.30), Vector3(0.13, -1.38, -0.08), Color(0.04, 0.04, 0.05))
+	right_foot_visual = _box_visual_node(Vector3(0.18, 0.11, 0.32), Vector3(0.13, -1.38, -0.08), Color(0.035, 0.045, 0.065))
 	avatar_root.add_child(right_foot_visual)
+	# Small boot sole and collar details make the feet read clearly in-headset.
+	for side in [-1.0, 1.0]:
+		var boot := left_foot_visual if side < 0.0 else right_foot_visual
+		var sole := _box_visual_node(Vector3(0.18, 0.025, 0.31), Vector3(0.0, -0.065, 0.0), Color(0.008, 0.01, 0.016))
+		boot.add_child(sole)
+		var boot_stripe := _box_visual_node(Vector3(0.025, 0.012, 0.16), Vector3(0.0, 0.058, -0.015), Color(0.82, 0.88, 0.98))
+		boot.add_child(boot_stripe)
 
 func _capsule_visual(at: Vector3, dimensions: Vector3, tint: Color) -> MeshInstance3D:
 	var visual := MeshInstance3D.new()
@@ -388,7 +412,7 @@ func _update_menu_text() -> void:
 	for i in range(SHOP_ITEMS.size()):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH VR  |  CHRISTMAS EVENT\nSelected: %s%s\n\nALL ITEMS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select / equip\nMENU BUTTON: close / open" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH  |  PLAYER LOCKER\nSelected: %s%s\n\nLOCKER  •  KIT & BOOTS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: equip / start\nMENU BUTTON: close / open" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -590,15 +614,56 @@ func _build_ball() -> void:
 	sphere.height = 0.22
 	visual.mesh = sphere
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.96, 0.96, 0.91)
-	mat.roughness = 0.38
+	mat.albedo_color = Color(0.97, 0.98, 1.0)
+	mat.roughness = 0.32
 	visual.material_override = mat
 	ball.add_child(visual)
+	# Blue star panels give the match ball a European-night football identity.
+	var star_mesh := _create_star_patch()
+	var star_mat := StandardMaterial3D.new()
+	star_mat.albedo_color = Color(0.025, 0.12, 0.72)
+	star_mat.metallic = 0.12
+	star_mat.roughness = 0.28
+	var star_normals := [
+		Vector3(0, 1, 0), Vector3(0, -1, 0),
+		Vector3(1, 0, 0), Vector3(-1, 0, 0),
+		Vector3(0, 0, 1), Vector3(0, 0, -1),
+		Vector3(0.58, 0.58, 0.58).normalized(), Vector3(-0.58, 0.58, 0.58).normalized(),
+		Vector3(0.58, -0.58, 0.58).normalized(), Vector3(-0.58, -0.58, 0.58).normalized(),
+		Vector3(0.58, 0.58, -0.58).normalized(), Vector3(-0.58, 0.58, -0.58).normalized()
+	]
+	for normal in star_normals:
+		var patch := MeshInstance3D.new()
+		patch.mesh = star_mesh
+		patch.material_override = star_mat
+		patch.position = normal * 0.108
+		patch.basis = Basis.looking_at(-normal, Vector3.UP)
+		visual.add_child(patch)
 	add_child(ball)
 	var physics := PhysicsMaterial.new()
 	physics.bounce = 0.62
 	physics.friction = 0.32
 	ball.physics_material_override = physics
+
+func _create_star_patch() -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var indices := PackedInt32Array()
+	vertices.append(Vector3.ZERO)
+	for i in range(10):
+		var angle := -PI * 0.5 + float(i) * PI / 5.0
+		var radius := 0.031 if i % 2 == 0 else 0.014
+		vertices.append(Vector3(cos(angle) * radius, sin(angle) * radius, 0.0))
+	for i in range(10):
+		indices.append(0)
+		indices.append(i + 1)
+		indices.append(((i + 1) % 10) + 1)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
 
 func _build_goalkeeper() -> void:
 	goalkeeper = AnimatableBody3D.new()
