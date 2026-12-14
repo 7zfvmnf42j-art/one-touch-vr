@@ -5,7 +5,7 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "TAKE PHOTO", "START TRAINING"]
+const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "PLAYER PROFILE", "HOW TO PLAY", "TAKE PHOTO", "START TRAINING"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -19,6 +19,15 @@ var match_time := 180.0
 var goalkeeper: AnimatableBody3D
 var opponent_player: AnimatableBody3D
 var opponent_kick_cooldown := 0.0
+var goalkeeper_left_arm: MeshInstance3D
+var goalkeeper_right_arm: MeshInstance3D
+var opponent_left_leg: MeshInstance3D
+var opponent_right_leg: MeshInstance3D
+var opponent_gait_phase := 0.0
+var goalkeeper_dive := 0.0
+var player_id := ""
+var tutorial_step := -1
+const TUTORIAL_STEPS := ["MOVE: push the LEFT STICK forward and sideways.", "TURN: move the RIGHT STICK left or right.", "LEGS: move each controller to move its matching virtual foot.", "DRIBBLE: use small controlled touches with either foot.", "SHOOT: swing a foot through the ball while squeezing that side trigger.", "AIM: turn toward the target before striking.", "SKILLS: practise alternating feet and changing direction quickly.", "FINISHED: press the trigger to repeat or exit to the locker."]
 var score_label: Label3D
 var xr_active := false
 var xr_origin: XROrigin3D
@@ -60,6 +69,7 @@ const CREATOR_TYPES := ["KIT DESIGNER", "CLUB BADGE DESIGNER", "STADIUM BUILDER"
 
 func _ready() -> void:
 	_setup_xr()
+	_load_player_profile()
 	_build_stadium()
 	_build_player_rig()
 	_build_ball()
@@ -524,8 +534,21 @@ func _build_locker_display() -> void:
 	var bench_leg_b := _box_visual_node(Vector3(0.07, 0.34, 0.07), Vector3(-0.62, -0.91, 0.12), Color(0.055, 0.065, 0.08))
 	vr_menu.add_child(bench_leg_b)
 
+func _load_player_profile() -> void:
+	var profile := ConfigFile.new()
+	if profile.load("user://player_profile.cfg") == OK:
+		player_id = str(profile.get_value("player", "id", ""))
+	if player_id.is_empty():
+		player_id = "OT-" + str(randi_range(100000, 999999))
+		profile.set_value("player", "id", player_id)
+		profile.save("user://player_profile.cfg")
+
 func _update_menu_text() -> void:
 	if menu_label == null:
+		return
+	if tutorial_step >= 0:
+		var step_index := clampi(tutorial_step, 0, TUTORIAL_STEPS.size() - 1)
+		menu_label.text = "ONE TOUCH  |  HOW TO PLAY\nPLAYER ID: %s\n\nSTEP %d / %d\n%s\n\nRIGHT TRIGGER: next step\nMENU BUTTON: exit tutorial" % [player_id, step_index + 1, TUTORIAL_STEPS.size(), TUTORIAL_STEPS[step_index]]
 		return
 	if creator_open:
 		var creator_list := ""
@@ -538,7 +561,7 @@ func _update_menu_text() -> void:
 	for i in range(SHOP_ITEMS.size()):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH  |  PLAYER LOCKER\nSelected: %s%s\n\nLOCKER  •  KIT & BOOTS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: equip / start\nMENU BUTTON: close / open" % [SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH  |  PLAYER LOCKER\nPLAYER ID: %s\nSelected: %s%s\n\nLOCKER  •  KITS, BOOTS & PROFILE\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select / equip\nMENU BUTTON: close / open" % [player_id, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -565,6 +588,8 @@ func _box_visual_node(size: Vector3, at: Vector3, tint: Color) -> MeshInstance3D
 	return visual
 
 func _apply_selected_item() -> void:
+	if selected_item >= 10:
+		return
 	equipped_item = selected_item
 	var kit_colors := [Color(0.08, 0.22, 0.78), Color(0.05, 0.22, 0.9), Color(0.8, 0.06, 0.08), Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.88), Color(0.08, 0.3, 0.82), Color(0.08, 0.22, 0.78), Color(0.78, 0.035, 0.07), Color(0.035, 0.38, 0.16), Color(0.82, 0.62, 0.12)]
 	if avatar_torso:
@@ -602,8 +627,19 @@ func _handle_vr_controls(delta: float) -> void:
 			menu_nav_cooldown = 0.22
 			_update_menu_text()
 		if trigger_pressed and not trigger_was_pressed:
-			if creator_open:
+			if tutorial_step >= 0:
+				tutorial_step += 1
+				if tutorial_step >= TUTORIAL_STEPS.size():
+					tutorial_step = -1
+				_update_menu_text()
+			elif creator_open:
 				creator_status = "AI service connection required"
+				_update_menu_text()
+			elif selected_item == 10:
+				creator_status = "YOUR PLAYER ID: " + player_id
+				_update_menu_text()
+			elif selected_item == 11:
+				tutorial_step = 0
 				_update_menu_text()
 			elif selected_item == SHOP_ITEMS.size() - 2:
 				_capture_photo()
@@ -644,6 +680,7 @@ func _update_avatar_attachment() -> void:
 	avatar_root.position = Vector3(head_local.x, 0.0, head_local.z)
 	avatar_root.rotation.y = xr_camera.global_rotation.y
 	if avatar_head:
+		avatar_head.visible = false
 		avatar_head.position = Vector3(0.0, head_height - 0.12, 0.0)
 	if avatar_torso:
 		avatar_torso.position = Vector3(0.0, head_height - 0.62, 0.0)
@@ -658,6 +695,7 @@ func _update_avatar_attachment() -> void:
 	if avatar_right_arm:
 		avatar_right_arm.position = Vector3(0.36, head_height - 0.90, 0.0)
 	if avatar_neck:
+		avatar_neck.visible = false
 		avatar_neck.position = Vector3(0.0, head_height - 0.20, 0.0)
 
 func _animate_player_legs(stick: Vector2, delta: float) -> void:
@@ -832,9 +870,11 @@ func _build_goalkeeper() -> void:
 	var left_arm := _capsule_visual(Vector3(-0.43, 1.12, 0.0), Vector3(0.18, 0.82, 0.18), Color(0.92, 0.72, 0.06))
 	left_arm.rotation.z = -0.45
 	goalkeeper.add_child(left_arm)
+	goalkeeper_left_arm = left_arm
 	var right_arm := _capsule_visual(Vector3(0.43, 1.12, 0.0), Vector3(0.18, 0.82, 0.18), Color(0.92, 0.72, 0.06))
 	right_arm.rotation.z = 0.45
 	goalkeeper.add_child(right_arm)
+	goalkeeper_right_arm = right_arm
 	add_child(goalkeeper)
 
 func _build_opponent_player() -> void:
@@ -854,8 +894,10 @@ func _build_opponent_player() -> void:
 	opponent_player.add_child(head)
 	var left_leg_mesh := _capsule_visual(Vector3(-0.14, 0.28, 0.0), Vector3(0.16, 0.62, 0.16), Color(0.08, 0.08, 0.1))
 	opponent_player.add_child(left_leg_mesh)
+	opponent_left_leg = left_leg_mesh
 	var right_leg_mesh := _capsule_visual(Vector3(0.14, 0.28, 0.0), Vector3(0.16, 0.62, 0.16), Color(0.08, 0.08, 0.1))
 	opponent_player.add_child(right_leg_mesh)
+	opponent_right_leg = right_leg_mesh
 	add_child(opponent_player)
 
 func _update_opponent_player(delta: float) -> void:
@@ -866,6 +908,12 @@ func _update_opponent_player(delta: float) -> void:
 	var distance := opponent_player.global_position.distance_to(target)
 	var speed := 2.25 if distance > 1.0 else 0.8
 	opponent_player.global_position = opponent_player.global_position.move_toward(target, speed * delta)
+	opponent_gait_phase = fposmod(opponent_gait_phase + delta * (3.8 + speed), TAU)
+	var gait_weight := clampf(distance / 1.2, 0.0, 1.0)
+	if opponent_left_leg:
+		opponent_left_leg.rotation.x = sin(opponent_gait_phase) * 0.52 * gait_weight
+	if opponent_right_leg:
+		opponent_right_leg.rotation.x = sin(opponent_gait_phase + PI) * 0.52 * gait_weight
 	var look_target := Vector3(ball.global_position.x, opponent_player.global_position.y, ball.global_position.z)
 	if opponent_player.global_position.distance_to(look_target) > 0.05:
 		opponent_player.look_at(look_target, Vector3.UP)
@@ -879,6 +927,16 @@ func _update_goalkeeper(delta: float) -> void:
 		return
 	var target_x := clampf(ball.global_position.x, -3.0, 3.0) if ball.global_position.z < -5.0 else 0.0
 	goalkeeper.position.x = move_toward(goalkeeper.position.x, target_x, 4.2 * delta)
+	var threat := ball.global_position.z < -10.0 and absf(ball.global_position.x - goalkeeper.global_position.x) > 0.65 and ball.linear_velocity.length() > 1.0
+	goalkeeper_dive = move_toward(goalkeeper_dive, 1.0 if threat else 0.0, delta * (5.0 if threat else 2.5))
+	var side := signf(ball.global_position.x - goalkeeper.global_position.x) if threat else 0.0
+	if goalkeeper_left_arm:
+		goalkeeper_left_arm.rotation.z = lerpf(-0.45, -1.35, goalkeeper_dive)
+		goalkeeper_left_arm.rotation.x = lerpf(0.0, side * 0.6, goalkeeper_dive)
+	if goalkeeper_right_arm:
+		goalkeeper_right_arm.rotation.z = lerpf(0.45, 1.35, goalkeeper_dive)
+		goalkeeper_right_arm.rotation.x = lerpf(0.0, side * 0.6, goalkeeper_dive)
+	goalkeeper.rotation.z = lerpf(0.0, -side * 0.25, goalkeeper_dive)
 
 func _build_scoreboard() -> void:
 	score_label = Label3D.new()
