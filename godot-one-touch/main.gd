@@ -71,6 +71,7 @@ var shop_preview_torso: MeshInstance3D
 var equipped_item := 0
 var creator_open := false
 var cc_badges_open := false
+var menu_notice := ""
 var creator_selected := 0
 var creator_status := "AI connection not configured yet"
 const CREATOR_TYPES := ["KIT DESIGNER", "CLUB BADGE DESIGNER", "STADIUM BUILDER"]
@@ -587,6 +588,9 @@ func _update_menu_text() -> void:
 	if cc_badges_open:
 		menu_label.text = "ONE TOUCH  |  CREATOR BADGES\n\nBRONZE  |  5,000 views\nSILVER  |  15,000 views\nGOLD  |  40,000 views\nDIAMOND  |  100,000 views\nELITE  |  250,000 views\n\n3+ One Touch videos required.\nViews are checked by staff.\nNo bought or artificial views.\nCC and VERIFIED are separate.\nRIGHT TRIGGER: back"
 		return
+	if not menu_notice.is_empty():
+		menu_label.text = "ONE TOUCH  |  INFORMATION\n\n" + menu_notice + "\n\nRIGHT TRIGGER: back"
+		return
 	if tutorial_step >= 0:
 		var step_index := clampi(tutorial_step, 0, TUTORIAL_STEPS.size() - 1)
 		menu_label.text = "ONE TOUCH  |  HOW TO PLAY\nPLAYER ID: %s\n\nSTEP %d / %d\n%s\n\nRIGHT TRIGGER: next step\nMENU BUTTON: exit tutorial" % [player_id, step_index + 1, TUTORIAL_STEPS.size(), TUTORIAL_STEPS[step_index]]
@@ -693,8 +697,9 @@ func _handle_vr_controls(delta: float) -> void:
 			menu_nav_cooldown = 0.22
 			_update_menu_text()
 		if trigger_pressed and not trigger_was_pressed:
-			if cc_badges_open:
+			if cc_badges_open or not menu_notice.is_empty():
 				cc_badges_open = false
+				menu_notice = ""
 				_update_menu_text()
 			elif tutorial_step >= 0:
 				tutorial_step += 1
@@ -711,17 +716,17 @@ func _handle_vr_controls(delta: float) -> void:
 				cc_badges_open = true
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "VERIFIED BADGE":
-				creator_status = "VERIFIED IS STAFF-REVIEWED AND SEPARATE FROM CC STATUS."
+				menu_notice = "VERIFIED IS STAFF-REVIEWED. It is separate from CC status and is not automatically awarded."
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "MULTIPLAYER":
-				creator_status = "ONLINE MATCHMAKING IS NOT CONNECTED IN THIS BUILD YET."
+				menu_notice = "ONLINE MATCHMAKING IS NOT CONNECTED YET. Live multiplayer is not available in this build."
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "HOW TO PLAY":
 				tutorial_step = 0
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "TAKE PHOTO":
 				_capture_photo()
-			elif SHOP_ITEMS[selected_item] == "START TRAINING":
+			elif SHOP_ITEMS[selected_item] == "PLAY TRAINING" or SHOP_ITEMS[selected_item] == "START TRAINING":
 				menu_open = false
 				vr_menu.visible = false
 				score_label.text = "ONE TOUCH  |  TRAINING\nGOALS: %d\nMove: left stick  |  Turn: right stick\nSqueeze trigger and swing foot to kick.\nPress A or B to open the menu." % score
