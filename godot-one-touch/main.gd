@@ -65,6 +65,8 @@ var left_leg: MeshInstance3D
 var right_leg: MeshInstance3D
 var left_thigh: MeshInstance3D
 var right_thigh: MeshInstance3D
+var left_knee_joint: MeshInstance3D
+var right_knee_joint: MeshInstance3D
 var left_foot_visual: MeshInstance3D
 var right_foot_visual: MeshInstance3D
 var vr_menu: Node3D
@@ -679,8 +681,10 @@ func _build_avatar() -> void:
 	right_leg = _cylinder_visual(Vector3(0.13, -1.12, 0.0), 0.105, 0.135, 0.56, Color(0.91, 0.93, 0.96))
 	avatar_root.add_child(right_leg)
 	# Defined knee joints help the two-part tracked legs read clearly in VR.
-	avatar_root.add_child(_sphere_visual(Vector3(-0.13, -0.91, -0.012), 0.115, Color(0.12, 0.13, 0.17)))
-	avatar_root.add_child(_sphere_visual(Vector3(0.13, -0.91, -0.012), 0.115, Color(0.12, 0.13, 0.17)))
+	left_knee_joint = _sphere_visual(Vector3(-0.13, -0.91, -0.012), 0.115, Color(0.12, 0.13, 0.17))
+	avatar_root.add_child(left_knee_joint)
+	right_knee_joint = _sphere_visual(Vector3(0.13, -0.91, -0.012), 0.115, Color(0.12, 0.13, 0.17))
+	avatar_root.add_child(right_knee_joint)
 	# Contrasting sock cuffs and two thin team-colour bands stay attached while the leg tracks.
 	for sock in [left_leg, right_leg]:
 		var cuff := _cylinder_visual(Vector3(0.0, 0.19, 0.0), 0.108, 0.14, 0.075, Color(0.98, 0.98, 1.0))
@@ -1461,17 +1465,20 @@ func _animate_player_legs(_stick: Vector2, _delta: float) -> void:
 		var hand_rest_height := head_height - 0.55
 		if left_controller.position.length() > 0.12:
 			var tracked_left := avatar_root.to_local(left_controller.global_position)
+			# Translate the tracked hand space into the matching left-foot workspace.
+			# The controller remains the sole source of foot position; no gait animation runs.
 			left_target = Vector3(
-				clampf(tracked_left.x * 1.18, -0.72, -0.055),
-				clampf(0.08 + (tracked_left.y - hand_rest_height) * 1.25, 0.055, 1.18),
-				clampf(tracked_left.z * 1.35, -0.78, 0.62)
+				clampf(-0.13 + tracked_left.x * 1.35, -0.82, -0.045),
+				clampf(0.07 + (tracked_left.y - hand_rest_height) * 1.65, 0.055, 1.35),
+				clampf(tracked_left.z * 1.55, -0.95, 0.72)
 			)
 		if right_controller.position.length() > 0.12:
 			var tracked_right := avatar_root.to_local(right_controller.global_position)
+			# Mirror the same controller-to-foot mapping for the right leg.
 			right_target = Vector3(
-				clampf(tracked_right.x * 1.18, 0.055, 0.72),
-				clampf(0.08 + (tracked_right.y - hand_rest_height) * 1.25, 0.055, 1.18),
-				clampf(tracked_right.z * 1.35, -0.78, 0.62)
+				clampf(0.13 + tracked_right.x * 1.35, 0.045, 0.82),
+				clampf(0.07 + (tracked_right.y - hand_rest_height) * 1.65, 0.055, 1.35),
+				clampf(tracked_right.z * 1.55, -0.95, 0.72)
 			)
 
 	left_target = _limit_ankle_reach(left_hip, left_target, 1.18)
@@ -1487,12 +1494,18 @@ func _animate_player_legs(_stick: Vector2, _delta: float) -> void:
 	_update_leg_segment(right_thigh, right_hip, right_knee)
 	_update_leg_segment(left_leg, left_knee, left_target)
 	_update_leg_segment(right_leg, right_knee, right_target)
+	if left_knee_joint:
+		left_knee_joint.position = left_knee
+	if right_knee_joint:
+		right_knee_joint.position = right_knee
 	if left_foot_visual:
 		left_foot_visual.position = left_target + Vector3(0.0, -0.04, -0.08)
-		left_foot_visual.rotation.x = clampf((left_target.z - left_hip.z) * -0.45, -0.45, 0.45)
+		left_foot_visual.rotation.x = clampf((left_target.z - left_hip.z) * -0.45, -0.65, 0.65)
+		left_foot_visual.rotation.z = 0.0
 	if right_foot_visual:
 		right_foot_visual.position = right_target + Vector3(0.0, -0.04, -0.08)
-		right_foot_visual.rotation.x = clampf((right_target.z - right_hip.z) * -0.45, -0.45, 0.45)
+		right_foot_visual.rotation.x = clampf((right_target.z - right_hip.z) * -0.45, -0.65, 0.65)
+		right_foot_visual.rotation.z = 0.0
 
 func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRController3D, cooldown: float) -> bool:
 	if foot == null or previous == Vector3.ZERO or controller == null or cooldown > 0.0:
