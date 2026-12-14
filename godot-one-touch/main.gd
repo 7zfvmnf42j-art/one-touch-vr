@@ -647,7 +647,9 @@ func _make_controller(parent: Node3D, node_name: String, hand: StringName, tint:
 	var controller := XRController3D.new()
 	controller.name = node_name
 	controller.tracker = hand
-	controller.pose = &"default_pose"
+	# OpenXR exposes the standard tracked hand pose under the name "default".
+	# Using "default_pose" leaves the controller without the expected pose data.
+	controller.pose = &"default"
 	parent.add_child(controller)
 	# Controllers are tracking inputs only. The visible boots are placed on the
 	# avatar's clamped virtual feet, never on the hand-tracked controller nodes.
