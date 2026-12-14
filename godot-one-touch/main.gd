@@ -5,7 +5,7 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "PLAYER PROFILE", "HOW TO PLAY", "TAKE PHOTO", "START TRAINING"]
+const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "PLAYER PROFILE", "HOW TO PLAY", "TAKE PHOTO", "START TRAINING"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -572,7 +572,7 @@ func _update_menu_text() -> void:
 	for i in range(SHOP_ITEMS.size()):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH  |  PLAYER LOCKER\nPLAYER ID: %s\nSelected: %s%s\n\nLOCKER  •  KITS, BOOTS & PROFILE\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select / equip\nMENU BUTTON: close / open" % [player_id, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH  |  PLAYER LOCKER\nPLAYER ID: %s\nSelected: %s%s\n\nLOCKER  •  KITS, BOOTS, SOCKS & COSMETICS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select / equip\nMENU BUTTON: close / open" % [player_id, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -599,20 +599,45 @@ func _box_visual_node(size: Vector3, at: Vector3, tint: Color) -> MeshInstance3D
 	return visual
 
 func _apply_selected_item() -> void:
-	if selected_item >= 10:
+	var item_name: String = SHOP_ITEMS[selected_item]
+	if item_name in ["PLAYER PROFILE", "HOW TO PLAY", "TAKE PHOTO", "START TRAINING"]:
 		return
 	equipped_item = selected_item
-	var kit_colors := [Color(0.08, 0.22, 0.78), Color(0.05, 0.22, 0.9), Color(0.8, 0.06, 0.08), Color(0.08, 0.08, 0.1), Color(0.92, 0.92, 0.88), Color(0.08, 0.3, 0.82), Color(0.08, 0.22, 0.78), Color(0.78, 0.035, 0.07), Color(0.035, 0.38, 0.16), Color(0.82, 0.62, 0.12)]
-	if avatar_torso:
-		var body_mat := avatar_torso.material_override as StandardMaterial3D
-		body_mat.albedo_color = kit_colors[equipped_item]
-	if shop_preview_torso:
-		var preview_mat := shop_preview_torso.material_override as StandardMaterial3D
-		preview_mat.albedo_color = kit_colors[equipped_item]
-	for foot in [left_foot_visual, right_foot_visual]:
-		if foot:
-			var boot_mat := foot.material_override as StandardMaterial3D
-			boot_mat.albedo_color = kit_colors[equipped_item] if (equipped_item >= 3 and equipped_item <= 5) or equipped_item == 9 else Color(0.04, 0.04, 0.05)
+	var kit_colors := {
+		"Default Kit": Color(0.035, 0.20, 0.78),
+		"Blue Home Kit": Color(0.05, 0.22, 0.9),
+		"Red Away Kit": Color(0.8, 0.06, 0.08),
+		"Christmas Red Kit": Color(0.78, 0.035, 0.07),
+		"Christmas Green Kit": Color(0.035, 0.38, 0.16)
+	}
+	var boot_colors := {
+		"Black Boots": Color(0.025, 0.03, 0.045),
+		"White Boots": Color(0.92, 0.92, 0.88),
+		"Blue Boots": Color(0.06, 0.3, 0.9),
+		"Gold Christmas Boots": Color(0.82, 0.62, 0.12),
+		"Red Boots": Color(0.85, 0.035, 0.055),
+		"Gold Boots": Color(0.95, 0.68, 0.12)
+	}
+	if kit_colors.has(item_name):
+		if avatar_torso:
+			var body_mat := avatar_torso.material_override as StandardMaterial3D
+			body_mat.albedo_color = kit_colors[item_name]
+		if shop_preview_torso:
+			var preview_mat := shop_preview_torso.material_override as StandardMaterial3D
+			preview_mat.albedo_color = kit_colors[item_name]
+	elif boot_colors.has(item_name):
+		for foot in [left_foot_visual, right_foot_visual]:
+			if foot:
+				var boot_mat := foot.material_override as StandardMaterial3D
+				boot_mat.albedo_color = boot_colors[item_name]
+	elif item_name == "White Socks" or item_name == "Black Socks":
+		var sock_colour := Color(0.94, 0.94, 0.9) if item_name == "White Socks" else Color(0.035, 0.04, 0.055)
+		for sock in [left_leg, right_leg]:
+			if sock:
+				var sock_mat := sock.material_override as StandardMaterial3D
+				sock_mat.albedo_color = sock_colour
+	elif item_name == "Captain Armband":
+		creator_status = "CAPTAIN ARMBAND EQUIPPED"
 	_update_menu_text()
 
 func _handle_vr_controls(delta: float) -> void:
@@ -646,15 +671,15 @@ func _handle_vr_controls(delta: float) -> void:
 			elif creator_open:
 				creator_status = "AI service connection required"
 				_update_menu_text()
-			elif selected_item == 10:
+			elif SHOP_ITEMS[selected_item] == "PLAYER PROFILE":
 				creator_status = "YOUR PLAYER ID: " + player_id
 				_update_menu_text()
-			elif selected_item == 11:
+			elif SHOP_ITEMS[selected_item] == "HOW TO PLAY":
 				tutorial_step = 0
 				_update_menu_text()
-			elif selected_item == SHOP_ITEMS.size() - 2:
+			elif SHOP_ITEMS[selected_item] == "TAKE PHOTO":
 				_capture_photo()
-			elif selected_item == SHOP_ITEMS.size() - 1:
+			elif SHOP_ITEMS[selected_item] == "START TRAINING":
 				menu_open = false
 				vr_menu.visible = false
 				score_label.text = "ONE TOUCH  |  TRAINING\nGOALS: %d\nMove: left stick  |  Turn: right stick\nSqueeze trigger and swing foot to kick.\nPress A or B to open the menu." % score
