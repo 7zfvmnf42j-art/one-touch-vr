@@ -229,7 +229,7 @@ func _build_crowd() -> void:
 			mm.instance_count = count
 			for i in range(count):
 				var z := -15.0 + float(i) * 0.57
-				var x := side * (10.95 + float(tier) * 0.82)
+				var x: float = float(side) * (10.95 + float(tier) * 0.82)
 				var y := 0.82 + float(tier) * 0.38
 				var sway := sin(float(i) * 2.13 + float(tier)) * 0.045
 				var transform := Transform3D(Basis.IDENTITY, Vector3(x, y + sway, z))
@@ -249,7 +249,7 @@ func _build_crowd() -> void:
 			mm.instance_count = count
 			for i in range(count):
 				var x := -10.0 + float(i) * 0.54
-				var z := end * (16.5 + float(tier) * 0.78)
+				var z: float = float(end) * (16.5 + float(tier) * 0.78)
 				var y := 0.78 + float(tier) * 0.34
 				var transform := Transform3D(Basis.IDENTITY, Vector3(x, y, z))
 				mm.set_instance_transform(i, transform)
