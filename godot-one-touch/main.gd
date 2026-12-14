@@ -34,6 +34,8 @@ var player_id := ""
 var tutorial_step := -1
 const TUTORIAL_STEPS := ["MOVE: push the LEFT STICK forward and sideways.", "TURN: move the RIGHT STICK left or right.", "LEGS: move each controller to move its matching virtual foot.", "DRIBBLE: use small controlled touches with either foot.", "SHOOT: swing a foot through the ball while squeezing that side trigger.", "AIM: turn toward the target before striking.", "SKILLS: practise alternating feet and changing direction quickly.", "FINISHED: press the trigger to repeat or exit to the locker."]
 var score_label: Label3D
+var fps_label: Label3D
+var fps_update_timer := 0.0
 var xr_active := false
 var xr_origin: XROrigin3D
 var xr_camera: XRCamera3D
@@ -85,6 +87,7 @@ func _ready() -> void:
 	_build_goalkeeper()
 	_build_opponent_player()
 	_build_scoreboard()
+	_build_fps_monitor()
 	_build_vr_menu()
 	# Force the avatar, starting kit and menu into their initial spawned state.
 	if avatar_root:
@@ -606,7 +609,7 @@ func _update_menu_text() -> void:
 	for i in range(SHOP_ITEMS.size()):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH  |  MAIN MENU + LOCKER\nPLAYER ID: %s\nSelected: %s%s\n\nPLAY  •  MULTIPLAYER  •  PROFILE\nCC BADGES  •  VERIFIED  •  TUTORIAL\nLOCKER  •  KITS, BOOTS & COSMETICS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select\nMENU BUTTON: close / open" % [player_id, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH  |  MAIN MENU + LOCKER\nPERFORMANCE HUD UPDATE\nPLAYER ID: %s\nSelected: %s%s\n\nPLAY  •  MULTIPLAYER  •  PROFILE\nCC BADGES  •  VERIFIED  •  TUTORIAL\nLOCKER  •  KITS, BOOTS & COSMETICS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select\nMENU BUTTON: close / open" % [player_id, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -1081,6 +1084,32 @@ func _build_scoreboard() -> void:
 	score_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(score_label)
 
+func _build_fps_monitor() -> void:
+	# A small headset-locked performance readout makes real Quest frame rate visible.
+	if xr_camera == null:
+		return
+	fps_label = Label3D.new()
+	fps_label.name = "OneTouchFPSMonitor"
+	fps_label.text = "FPS: --"
+	fps_label.position = Vector3(0.72, 0.42, -1.35)
+	fps_label.font_size = 26
+	fps_label.pixel_size = 0.0011
+	fps_label.modulate = Color(0.48, 0.96, 0.72)
+	fps_label.shaded = false
+	fps_label.no_depth_test = true
+	xr_camera.add_child(fps_label)
+
+func _update_fps_monitor(delta: float) -> void:
+	if fps_label == null:
+		return
+	fps_update_timer += delta
+	if fps_update_timer < 0.5:
+		return
+	fps_update_timer = 0.0
+	var current_fps := Engine.get_frames_per_second()
+	var frame_ms := 1000.0 / maxf(float(current_fps), 1.0)
+	fps_label.text = "FPS: %d  |  %.1f ms" % [current_fps, frame_ms]
+
 func _physics_process(delta: float) -> void:
 	if ball == null:
 		return
@@ -1106,6 +1135,7 @@ func _physics_process(delta: float) -> void:
 			_reset_ball()
 
 func _process(delta: float) -> void:
+	_update_fps_monitor(delta)
 	_handle_vr_controls(delta)
 	_update_legs_from_player_motion(delta)
 	_update_goalkeeper(delta)
