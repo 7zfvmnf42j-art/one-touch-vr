@@ -21,6 +21,9 @@ var opponent_player: AnimatableBody3D
 var opponent_kick_cooldown := 0.0
 var goalkeeper_left_arm: MeshInstance3D
 var goalkeeper_right_arm: MeshInstance3D
+var goalkeeper_left_leg: MeshInstance3D
+var goalkeeper_right_leg: MeshInstance3D
+var goalkeeper_gait_phase := 0.0
 var opponent_left_leg: MeshInstance3D
 var opponent_right_leg: MeshInstance3D
 var opponent_gait_phase := 0.0
@@ -883,6 +886,10 @@ func _build_goalkeeper() -> void:
 	goalkeeper.add_child(body)
 	var head := _sphere_visual(Vector3(0.0, 1.92, 0.0), 0.19, Color(0.68, 0.48, 0.34))
 	goalkeeper.add_child(head)
+	goalkeeper_left_leg = _capsule_visual(Vector3(-0.17, 0.30, 0.0), Vector3(0.18, 0.62, 0.18), Color(0.08, 0.08, 0.1))
+	goalkeeper.add_child(goalkeeper_left_leg)
+	goalkeeper_right_leg = _capsule_visual(Vector3(0.17, 0.30, 0.0), Vector3(0.18, 0.62, 0.18), Color(0.08, 0.08, 0.1))
+	goalkeeper.add_child(goalkeeper_right_leg)
 	var left_arm := _capsule_visual(Vector3(-0.43, 1.12, 0.0), Vector3(0.18, 0.82, 0.18), Color(0.92, 0.72, 0.06))
 	left_arm.rotation.z = -0.45
 	goalkeeper.add_child(left_arm)
@@ -941,18 +948,29 @@ func _update_opponent_player(delta: float) -> void:
 func _update_goalkeeper(delta: float) -> void:
 	if goalkeeper == null or ball == null:
 		return
-	var target_x := clampf(ball.global_position.x, -3.0, 3.0) if ball.global_position.z < -5.0 else 0.0
-	goalkeeper.position.x = move_toward(goalkeeper.position.x, target_x, 4.2 * delta)
-	var threat := ball.global_position.z < -10.0 and absf(ball.global_position.x - goalkeeper.global_position.x) > 0.65 and ball.linear_velocity.length() > 1.0
-	goalkeeper_dive = move_toward(goalkeeper_dive, 1.0 if threat else 0.0, delta * (5.0 if threat else 2.5))
-	var side := signf(ball.global_position.x - goalkeeper.global_position.x) if threat else 0.0
+	var predicted_x := ball.global_position.x
+	var approaching_goal := ball.global_position.z < -8.0 and ball.linear_velocity.z < -0.8
+	if approaching_goal:
+		var time_to_line := clampf((-14.0 - ball.global_position.z) / ball.linear_velocity.z, 0.0, 0.9)
+		predicted_x += ball.linear_velocity.x * time_to_line
+	var target_x := clampf(predicted_x, -3.0, 3.0) if approaching_goal else 0.0
+	goalkeeper.position.x = move_toward(goalkeeper.position.x, target_x, 3.2 * delta)
+	var side := signf(predicted_x - goalkeeper.position.x)
+	var threat := approaching_goal and ball.linear_velocity.length() > 2.0 and (absf(predicted_x - goalkeeper.position.x) > 0.42 or ball.global_position.y > 1.25)
+	goalkeeper_dive = move_toward(goalkeeper_dive, 1.0 if threat else 0.0, delta * (4.5 if threat else 1.8))
 	if goalkeeper_left_arm:
-		goalkeeper_left_arm.rotation.z = lerpf(-0.45, -1.35, goalkeeper_dive)
-		goalkeeper_left_arm.rotation.x = lerpf(0.0, side * 0.6, goalkeeper_dive)
+		goalkeeper_left_arm.rotation.z = lerpf(-0.45, -1.55, goalkeeper_dive)
+		goalkeeper_left_arm.rotation.x = lerpf(0.0, side * 0.8, goalkeeper_dive)
 	if goalkeeper_right_arm:
-		goalkeeper_right_arm.rotation.z = lerpf(0.45, 1.35, goalkeeper_dive)
-		goalkeeper_right_arm.rotation.x = lerpf(0.0, side * 0.6, goalkeeper_dive)
-	goalkeeper.rotation.z = lerpf(0.0, -side * 0.25, goalkeeper_dive)
+		goalkeeper_right_arm.rotation.z = lerpf(0.45, 1.55, goalkeeper_dive)
+		goalkeeper_right_arm.rotation.x = lerpf(0.0, side * 0.8, goalkeeper_dive)
+	if goalkeeper_left_leg:
+		goalkeeper_left_leg.rotation.x = lerpf(0.0, -0.5, goalkeeper_dive)
+	if goalkeeper_right_leg:
+		goalkeeper_right_leg.rotation.x = lerpf(0.0, 0.5, goalkeeper_dive)
+	goalkeeper.rotation.z = lerpf(0.0, -side * 0.48, goalkeeper_dive)
+	goalkeeper.position.y = lerpf(0.0, 0.22, goalkeeper_dive)
+	goalkeeper_gait_phase = fposmod(goalkeeper_gait_phase + delta * 5.0, TAU)
 
 func _build_scoreboard() -> void:
 	score_label = Label3D.new()
