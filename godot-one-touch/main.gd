@@ -789,6 +789,18 @@ func _handle_vr_controls(delta: float) -> void:
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "TAKE PHOTO":
 				_capture_photo()
+			elif SHOP_ITEMS[selected_item] == "PLAY":
+				menu_notice = "PLAY\nChoose PLAY TRAINING to practise, or MULTIPLAYER to view online status."
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "LOCKER":
+				menu_notice = "LOCKER\nChoose a kit, boots, socks or armband from the list to preview and equip it."
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "SHOP":
+				menu_notice = "SHOP\nBrowse the available starter cosmetics below. More items will be added later."
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "TUTORIAL":
+				tutorial_step = 0
+				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "PLAY TRAINING" or SHOP_ITEMS[selected_item] == "START TRAINING":
 				menu_open = false
 				vr_menu.visible = false
@@ -1191,6 +1203,11 @@ func _physics_process(delta: float) -> void:
 	if absf(ball.position.z) > FIELD_LENGTH / 2.0 - 0.65 and absf(ball.position.x) < 3.54 and ball.position.y < 2.29:
 		if ball.linear_velocity.length() > 0.5:
 			score += 1
+			profile_rating = mini(99, 50 + score)
+			var rating_profile := ConfigFile.new()
+			rating_profile.load("user://player_profile.cfg")
+			rating_profile.set_value("player", "rating", profile_rating)
+			rating_profile.save("user://player_profile.cfg")
 			score_label.text = "ONE TOUCH  |  MATCH\nYOU  %d - 0  OPPONENT\nGOAL!" % score
 			_reset_ball()
 
