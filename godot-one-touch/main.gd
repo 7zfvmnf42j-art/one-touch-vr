@@ -401,8 +401,9 @@ func _build_avatar() -> void:
 		for stud_index in range(4):
 			var stud := _box_visual_node(Vector3(0.035, 0.018, 0.035), Vector3(-0.052 + float(stud_index % 2) * 0.104, -0.083, -0.105 + float(stud_index / 2) * 0.15), Color(0.78, 0.82, 0.9))
 			boot.add_child(stud)
-		var sock_band := _box_visual_node(Vector3(0.145, 0.045, 0.15), Vector3(side * 0.13, 0.0, 0.0), Color(0.88, 0.9, 0.94))
-		avatar_root.add_child(sock_band)
+		var leg_visual := left_leg if side < 0.0 else right_leg
+		var sock_band := _box_visual_node(Vector3(0.145, 0.045, 0.15), Vector3(0.0, -0.10, 0.0), Color(0.88, 0.9, 0.94))
+		leg_visual.add_child(sock_band)
 	# Jersey collar, front sponsor panel, chest crest and sleeve trim.
 	var collar := _capsule_visual(Vector3(0.0, 0.0, -0.19), Vector3(0.17, 0.07, 0.07), Color(0.92, 0.92, 0.88))
 	collar.rotation.x = PI / 2.0
@@ -933,12 +934,7 @@ func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRCont
 		var foot_speed := velocity.length()
 		# Convert foot swing speed into a forward shot with lift from the actual
 		# controller-driven foot path; avoid the old exaggerated vertical pop.
-		var shot_direction := -avatar_root.global_transform.basis.z
-		shot_direction.y = 0.0
-		shot_direction = shot_direction.normalized()
-		var impulse := shot_direction * clampf(foot_speed * 0.82, 1.8, 11.5)
-		var side_speed := velocity.x * 0.22
-		impulse.x += side_speed
+		var impulse := velocity.normalized() * clampf(foot_speed * 0.78, 1.8, 11.5)
 		var upward_speed := maxf(velocity.y, 0.0)
 		impulse.y = clampf(0.32 + upward_speed * 0.34, 0.3, 3.6)
 		ball.apply_central_impulse(impulse)
