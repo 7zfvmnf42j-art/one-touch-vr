@@ -495,7 +495,9 @@ func _handle_vr_controls(delta: float) -> void:
 		return
 	trigger_was_pressed = trigger_pressed
 	xr_origin.rotate_y(-turn_stick.x * TURN_SPEED * delta)
-	var input_dir := Vector3(stick.x, 0.0, -stick.y)
+	# OpenXR thumbstick Y is positive when pushed forward. Keep that sign here:
+	# negating it made forward input walk backwards and backward input walk forwards.
+	var input_dir := Vector3(stick.x, 0.0, stick.y)
 	if input_dir.length() > 1.0:
 		input_dir = input_dir.normalized()
 	var head_basis := xr_camera.global_transform.basis
