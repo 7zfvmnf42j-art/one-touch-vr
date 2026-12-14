@@ -5,7 +5,7 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
+const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -40,6 +40,11 @@ const NAME_KEYS := ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O",
 var graphics_mode := "HIGH"
 var snap_turn := false
 var audio_enabled := true
+var active_map := "MAIN STADIUM"
+var snap_turn_cooldown := 0.0
+const SNAP_TURN_DEGREES :=  snap_turn_degrees_placeholder
+var pitch_surface: MeshInstance3D
+var map_decorations: Node3D
 var tutorial_step := -1
 const TUTORIAL_STEPS := ["MOVE: push the LEFT STICK forward and sideways.", "TURN: move the RIGHT STICK left or right.", "LEGS: move each controller to move its matching virtual foot.", "DRIBBLE: use small controlled touches with either foot.", "SHOOT: swing a foot through the ball while squeezing that side trigger.", "AIM: turn toward the target before striking.", "SKILLS: practise alternating feet and changing direction quickly.", "FINISHED: press the trigger to repeat or exit to the locker."]
 var score_label: Label3D
@@ -372,6 +377,12 @@ func _setup_xr() -> void:
 func _build_stadium() -> void:
 	var grass := _box_body("Pitch", Vector3(FIELD_WIDTH, 0.2, FIELD_LENGTH), Vector3(0, -0.12, 0), Color(0.08, 0.34, 0.13))
 	_add_box_visual(grass, Vector3(FIELD_WIDTH, 0.2, FIELD_LENGTH), Color(0.08, 0.34, 0.13))
+	pitch_surface = grass.get_child(1) as MeshInstance3D
+	if pitch_surface:
+		pitch_surface.name = "PitchSurface"
+	map_decorations = Node3D.new()
+	map_decorations.name = "MapDecorations"
+	add_child(map_decorations)
 	_add_pitch_line(Vector3(0, 0.0, 0), Vector3(FIELD_WIDTH, 0.025, 0.045))
 	_add_pitch_line(Vector3(0, 0.0, -FIELD_LENGTH / 2.0), Vector3(FIELD_WIDTH, 0.025, 0.045))
 	_add_pitch_line(Vector3(0, 0.0, FIELD_LENGTH / 2.0), Vector3(FIELD_WIDTH, 0.025, 0.045))
@@ -844,6 +855,27 @@ func _load_player_profile() -> void:
 		profile.set_value("player", "rating", profile_rating)
 		profile.save("user://player_profile.cfg")
 
+
+func _apply_map_selection(map_name: String) -> void:
+	active_map = map_name
+	if pitch_surface and pitch_surface.material_override is StandardMaterial3D:
+		var pitch_mat := pitch_surface.material_override as StandardMaterial3D
+		pitch_mat.albedo_color = Color(0.08, 0.34, 0.13) if map_name != "CHRISTMAS CUP" else Color(0.78, 0.84, 0.88)
+	if map_decorations:
+		for child in map_decorations.get_children():
+			child.queue_free()
+		if map_name == "CHRISTMAS CUP":
+			for side in [-1.0, 1.0]:
+				for z in [-10.0, -5.0, 0.0, 5.0, 10.0]:
+					var tree := _cylinder_visual(Vector3(side * 11.4, 1.0, z), 0.08, 0.55, 2.0, Color(0.025, 0.28, 0.10))
+					map_decorations.add_child(tree)
+					var topper := _sphere_visual(Vector3(side * 11.4, 2.12, z), 0.12, Color(0.92, 0.72, 0.12))
+					map_decorations.add_child(topper)
+				var light := _sphere_visual(Vector3(side * 11.4, 1.45, z + 0.2), 0.07, Color(0.9, 0.08, 0.08) if int(absf(z)) % 2 == 0 else Color(0.95, 0.82, 0.18))
+					map_decorations.add_child(light)
+	menu_notice = "MAP SELECTED: " + active_map + "\nThe selected pitch theme is now active."
+	_update_menu_text()
+
 func _update_menu_text() -> void:
 	if menu_label == null:
 		return
@@ -874,7 +906,7 @@ func _update_menu_text() -> void:
 	for i in range(SHOP_ITEMS.size()):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH  |  PLAYER HUB\nWelcome, %s\nPLAYER ID: %s   RATING: %d\n\nPLAY  |  LOCKER  |  PROFILE\nSETTINGS  |  SHOP  |  TUTORIAL\n\nSELECTED: %s%s\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select\nMENU BUTTON: close / open" % [player_name, player_id, profile_rating, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH  |  PLAYER HUB\nWelcome, %s\nPLAYER ID: %s   RATING: %d\nMAP: %s\nPLAY  |  LOCKER  |  PROFILE\nSETTINGS  |  SHOP  |  TUTORIAL\n\nSELECTED: %s%s\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select\nMENU BUTTON: close / open" % [player_name, player_id, profile_rating, active_map, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -1009,13 +1041,15 @@ func _handle_vr_controls(delta: float) -> void:
 			elif SHOP_ITEMS[selected_item] == "SETTINGS":
 				menu_notice = "SETTINGS\nGraphics: %s\nTurn: %s\nAudio: %s\nChoose the options in the menu list to change them." % [graphics_mode, "SNAP" if snap_turn else "SMOOTH", "ON" if audio_enabled else "OFF"]
 				_update_menu_text()
+			elif SHOP_ITEMS[selected_item].begins_with("MAP: "):
+				_apply_map_selection(SHOP_ITEMS[selected_item].trim_prefix("MAP: "))
 			elif SHOP_ITEMS[selected_item] == "GRAPHICS: HIGH" or SHOP_ITEMS[selected_item] == "GRAPHICS: PERFORMANCE":
-				graphics_mode = "PERFORMANCE" if SHOP_ITEMS[selected_item] == "GRAPHICS: HIGH" else "HIGH"
+				graphics_mode = "HIGH" if SHOP_ITEMS[selected_item] == "GRAPHICS: HIGH" else "PERFORMANCE"
 				menu_notice = "Graphics preset changed to " + graphics_mode + ". Visual quality preset selection saved for this session."
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "TURN COMFORT: SMOOTH" or SHOP_ITEMS[selected_item] == "TURN COMFORT: SNAP":
-				snap_turn = not snap_turn
-				menu_notice = "Turn comfort changed to " + ("SNAP" if snap_turn else "SMOOTH") + ". Snap turning is being prepared; movement currently remains smooth."
+				snap_turn = SHOP_ITEMS[selected_item] == "TURN COMFORT: SNAP"
+				menu_notice = "Turn comfort set to " + ("SNAP" if snap_turn else "SMOOTH") + "."
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "AUDIO: ON" or SHOP_ITEMS[selected_item] == "AUDIO: OFF":
 				audio_enabled = not audio_enabled
@@ -1062,7 +1096,13 @@ func _handle_vr_controls(delta: float) -> void:
 		trigger_was_pressed = trigger_pressed
 		return
 	trigger_was_pressed = trigger_pressed
-	xr_origin.rotate_y(-turn_stick.x * TURN_SPEED * delta)
+	if snap_turn:
+		snap_turn_cooldown = maxf(0.0, snap_turn_cooldown - delta)
+		if absf(turn_stick.x) > 0.72 and snap_turn_cooldown <= 0.0:
+			xr_origin.rotate_y(-signf(turn_stick.x) * deg_to_rad(45.0))
+			snap_turn_cooldown = 0.28
+	else:
+		xr_origin.rotate_y(-turn_stick.x * TURN_SPEED * delta)
 	# OpenXR thumbstick Y is positive when pushed forward. Keep that sign here:
 	# negating it made forward input walk backwards and backward input walk forwards.
 	var input_dir := Vector3(stick.x, 0.0, stick.y)
@@ -1492,6 +1532,7 @@ func _box_body(node_name: String, size: Vector3, at: Vector3, _tint: Color) -> S
 
 func _add_box_visual(parent: Node3D, size: Vector3, tint: Color) -> void:
 	var mesh_instance := MeshInstance3D.new()
+	mesh_instance.name = "PitchSurface" if parent.name == "Pitch" else "StadiumMesh"
 	var mesh := BoxMesh.new()
 	mesh.size = size
 	mesh_instance.mesh = mesh
