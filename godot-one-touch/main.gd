@@ -680,44 +680,11 @@ func _build_avatar() -> void:
 	avatar_root.add_child(avatar_head)
 	avatar_neck = _capsule_visual(Vector3(0.0, 1.34, 0.0), Vector3(0.13, 0.18, 0.13), Color(0.67, 0.46, 0.34))
 	avatar_root.add_child(avatar_neck)
-	# Football-style legs: tapered kit shorts, defined socks and a visible knee transition.
-	left_thigh = _cylinder_visual(Vector3(-0.13, -0.72, 0.0), 0.065, 0.085, 0.52, Color(0.035, 0.045, 0.075))
-	avatar_root.add_child(left_thigh)
-	right_thigh = _cylinder_visual(Vector3(0.13, -0.72, 0.0), 0.065, 0.085, 0.52, Color(0.035, 0.045, 0.075))
-	avatar_root.add_child(right_thigh)
-	left_leg = _cylinder_visual(Vector3(-0.13, -1.12, 0.0), 0.062, 0.078, 0.56, Color(0.91, 0.93, 0.96))
-	avatar_root.add_child(left_leg)
-	right_leg = _cylinder_visual(Vector3(0.13, -1.12, 0.0), 0.062, 0.078, 0.56, Color(0.91, 0.93, 0.96))
-	avatar_root.add_child(right_leg)
-	# Defined knee joints help the two-part tracked legs read clearly in VR.
-	left_knee_joint = _sphere_visual(Vector3(-0.13, -0.91, -0.012), 0.078, Color(0.12, 0.13, 0.17))
-	avatar_root.add_child(left_knee_joint)
-	right_knee_joint = _sphere_visual(Vector3(0.13, -0.91, -0.012), 0.078, Color(0.12, 0.13, 0.17))
-	avatar_root.add_child(right_knee_joint)
-	# Contrasting sock cuffs and two thin team-colour bands stay attached while the leg tracks.
-	for sock in [left_leg, right_leg]:
-		var cuff := _cylinder_visual(Vector3(0.0, 0.19, 0.0), 0.108, 0.14, 0.075, Color(0.98, 0.98, 1.0))
-		sock.add_child(cuff)
-		var sock_band := _cylinder_visual(Vector3(0.0, 0.12, 0.0), 0.109, 0.137, 0.035, Color(0.035, 0.20, 0.78))
-		sock.add_child(sock_band)
-	left_foot_visual = _box_visual_node(Vector3(0.18, 0.11, 0.32), Vector3(-0.13, -1.38, -0.08), Color(0.035, 0.045, 0.065))
-	avatar_root.add_child(left_foot_visual)
-	right_foot_visual = _box_visual_node(Vector3(0.18, 0.11, 0.32), Vector3(0.13, -1.38, -0.08), Color(0.035, 0.045, 0.065))
-	avatar_root.add_child(right_foot_visual)
-	# Small boot sole and collar details make the feet read clearly in-headset.
-	for side in [-1.0, 1.0]:
-		var boot := left_foot_visual if side < 0.0 else right_foot_visual
-		var sole := _box_visual_node(Vector3(0.18, 0.025, 0.31), Vector3(0.0, -0.065, 0.0), Color(0.008, 0.01, 0.016))
-		boot.add_child(sole)
-		var boot_stripe := _box_visual_node(Vector3(0.025, 0.012, 0.16), Vector3(0.0, 0.058, -0.015), Color(0.82, 0.88, 0.98))
-		boot.add_child(boot_stripe)
-		# Boot studs and sock bands add readable football kit detail at VR distance.
-		for stud_index in range(4):
-			var stud := _box_visual_node(Vector3(0.035, 0.018, 0.035), Vector3(-0.052 + float(stud_index % 2) * 0.104, -0.083, -0.105 + float(stud_index / 2) * 0.15), Color(0.78, 0.82, 0.9))
-			boot.add_child(stud)
-		var leg_visual := left_leg if side < 0.0 else right_leg
-		var sock_band := _box_visual_node(Vector3(0.145, 0.045, 0.15), Vector3(0.0, -0.10, 0.0), Color(0.88, 0.9, 0.94))
-		leg_visual.add_child(sock_band)
+	# HALFTIME rig: each tracked hand carries its own virtual football boot.
+	# The original HALFTIME project parents the boot directly to the matching
+	# XR controller with a fixed foot-height offset; no IK leg animation.
+	left_foot_visual = _build_halftime_boot(left_controller)
+	right_foot_visual = _build_halftime_boot(right_controller)
 	# Jersey collar, front sponsor panel, chest crest and sleeve trim.
 	var collar := _capsule_visual(Vector3(0.0, 0.0, -0.19), Vector3(0.17, 0.07, 0.07), Color(0.92, 0.92, 0.88))
 	collar.rotation.x = PI / 2.0
@@ -806,7 +773,36 @@ func _build_vr_menu() -> void:
 	logo.position = Vector3(0.0, 1.48, -0.045)
 	logo.shaded = false
 	vr_menu.add_child(logo)
-	menu_label.position = Vector3(-1.48, 0.93, -0.035)
+	menu_label.posifunc _build_halftime_boot(controller: XRController3D) -> MeshInstance3D:
+	# Ported from HALFTIME's GodotProject/scripts/main.gd.
+	# Boot follows its controller directly, including full movement and rotation.
+	var boot_root := Node3D.new()
+	boot_root.name = "TrackedVirtualBoot"
+	boot_root.position = Vector3(0.0, -0.72, -0.12)
+	controller.add_child(boot_root)
+	var upper := MeshInstance3D.new()
+	var upper_mesh := BoxMesh.new()
+	upper_mesh.size = Vector3(0.18, 0.105, 0.30)
+	upper.mesh = upper_mesh
+	upper.position = Vector3(0.0, 0.0, -0.035)
+	upper.material_override = _make_boot_material(Color(0.035, 0.045, 0.06))
+	boot_root.add_child(upper)
+	var sole := MeshInstance3D.new()
+	var sole_mesh := BoxMesh.new()
+	sole_mesh.size = Vector3(0.19, 0.035, 0.31)
+	sole.mesh = sole_mesh
+	sole.position = Vector3(0.0, -0.065, -0.035)
+	sole.material_override = _make_boot_material(Color(0.82, 0.84, 0.86))
+	boot_root.add_child(sole)
+	return upper
+
+func _make_boot_material(tint: Color) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.roughness = 0.68
+	return material
+
+tion = Vector3(-1.48, 0.93, -0.035)
 	menu_label.font_size = 34
 	menu_label.pixel_size = 0.00175
 	menu_label.modulate = Color(0.95, 0.97, 1.0)
@@ -1389,8 +1385,8 @@ func _build_ball() -> void:
 	ball.mass = 0.43
 	# A little air resistance and stronger spin damping help it settle
 	# naturally instead of rolling endlessly across the pitch.
-	ball.linear_damp = 0.075
-	ball.angular_damp = 0.62
+	ball.linear_damp = 0.18
+	ball.angular_damp = 0.62 # Extra spin damping keeps the HALFTIME-style ball from rolling on too long.
 	ball.gravity_scale = 1.0
 	ball.continuous_cd = true
 	var shape := SphereShape3D.new()
@@ -1700,83 +1696,12 @@ func _animate_player_legs(_stick: Vector2, _delta: float) -> void:
 				clampf(0.07 + (tracked_left.y - neutral_hand_height) * 1.65, 0.055, 1.30),
 				clampf((tracked_left.z + 0.22) * 1.55, -0.82, 0.72)
 			)
-			left_pose = avatar_root.global_transform.basis.inverse() * left_controller.global_transform.basis
-		if right_controller.position.length() > 0.12:
-			var tracked_right := avatar_root.to_local(right_controller.global_position)
-			right_target = Vector3(
-				clampf(0.13 + (tracked_right.x - 0.25) * 1.35, 0.045, 0.72),
-				clampf(0.07 + (tracked_right.y - neutral_hand_height) * 1.65, 0.055, 1.30),
-				clampf((tracked_right.z + 0.22) * 1.55, -0.82, 0.72)
-			)
-			right_pose = avatar_root.global_transform.basis.inverse() * right_controller.global_transform.basis
+			left_pose = avatar_root.global_transform.basis.invefunc _animate_player_legs(_stick: Vector2, _delta: float) -> void:
+	# HALFTIME-style tracking is handled by each boot being parented to its
+	# matching XRController3D. No procedural gait, IK, knees or thigh animation.
+	pass
 
-	left_target = _limit_ankle_reach(left_hip, left_target, 1.12)
-	right_target = _limit_ankle_reach(right_hip, right_target, 1.12)
-	left_ankle_smoothed = left_target
-	right_ankle_smoothed = right_target
-	ankles_initialised = true
-
-	# Two-bone inverse kinematics: knees bend toward a stable forward pole,
-	# while the ankle remains exactly at the tracked controller target.
-	var left_knee := _solve_leg_knee(left_hip, left_target)
-	var right_knee := _solve_leg_knee(right_hip, right_target)
-	_update_leg_segment(left_thigh, left_hip, left_knee)
-	_update_leg_segment(right_thigh, right_hip, right_knee)
-	_update_leg_segment(left_leg, left_knee, left_target)
-	_update_leg_segment(right_leg, right_knee, right_target)
-	if left_knee_joint:
-		left_knee_joint.position = left_knee
-	if right_knee_joint:
-		right_knee_joint.position = right_knee
-	if left_foot_visual:
-		left_foot_visual.position = left_target + Vector3(0.0, -0.04, -0.08)
-		var left_euler := left_pose.get_euler()
-		left_foot_visual.rotation = Vector3(clampf(left_euler.x, -0.65, 0.65), left_euler.y, clampf(left_euler.z, -0.45, 0.45))
-	if right_foot_visual:
-		right_foot_visual.position = right_target + Vector3(0.0, -0.04, -0.08)
-		var right_euler := right_pose.get_euler()
-		right_foot_visual.rotation = Vector3(clampf(right_euler.x, -0.65, 0.65), right_euler.y, clampf(right_euler.z, -0.45, 0.45))
-
-func _solve_leg_knee(hip: Vector3, ankle: Vector3) -> Vector3:
-	var upper_length := 0.53
-	var lower_length := 0.57
-	var offset := ankle - hip
-	var distance := clampf(offset.length(), 0.08, upper_length + lower_length - 0.015)
-	var direction := offset.normalized()
-	var along := (upper_length * upper_length - lower_length * lower_length + distance * distance) / (2.0 * distance)
-	var bend_height := sqrt(maxf(0.0, upper_length * upper_length - along * along))
-	var pole := Vector3(0.0, 0.0, -1.0)
-	var perpendicular := pole - direction * pole.dot(direction)
-	if perpendicular.length() < 0.05:
-		pole = Vector3(1.0, 0.0, 0.0)
-		perpendicular = pole - direction * pole.dot(direction)
-	return hip + direction * along + perpendicular.normalized() * bend_height
-
-func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRController3D, cooldown: float) -> bool:
-	if foot == null or previous == Vector3.ZERO or controller == null or cooldown > 0.0:
-		return false
-	# A kick only happens while the player deliberately squeezes that foot's trigger.
-	if controller.get_float(&"trigger") < 0.65:
-		return false
-	var current := foot.global_position
-	var velocity := (current - previous) / maxf(get_physics_process_delta_time(), 0.001)
-	var offset := ball.global_position - current
-	if offset.length() < 0.48 and velocity.length() > 0.55:
-		# Transfer foot speed into the ball with controllable power and natural loft.
-		var foot_speed := velocity.length()
-		# Convert foot swing speed into a forward shot with lift from the actual
-		# controller-driven foot path; avoid the old exaggerated vertical pop.
-		var impulse := velocity.normalized() * clampf(foot_speed * 0.78, 1.8, 11.5)
-		var upward_speed := maxf(velocity.y, 0.0)
-		impulse.y = clampf(0.32 + upward_speed * 0.34, 0.3, 3.6)
-		ball.apply_central_impulse(impulse)
-		return true
-	return false
-
-func _reset_ball() -> void:
-	ball.global_position = BALL_START
-	ball.linear_velocity = Vector3.ZERO
-	ball.angular_velocity = Vector3.ZERO
+RO
 
 func _box_body(node_name: String, size: Vector3, at: Vector3, _tint: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -1812,3 +1737,17 @@ func _add_pitch_line(at: Vector3, size: Vector3) -> void:
 	mat.albedo_color = Color(0.88, 0.92, 0.82)
 	line.material_override = mat
 	add_child(line)
+func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRController3D, cooldown: float) -> bool:
+	if foot == null or previous == Vector3.ZERO or controller == null or cooldown > 0.0:
+		return false
+	# HALFTIME used a deliberate trigger-click plus the tracked boot's movement.
+	if not controller.is_button_pressed(&"trigger_click"):
+		return false
+	var current := foot.global_position
+	var movement := current - previous
+	if movement.length() > 0.012 and current.distance_to(ball.global_position) < 0.62:
+		# Original HALFTIME touch transfer: tracked boot displacement scaled by 4.2.
+		ball.apply_central_impulse(movement * 4.2)
+		return true
+	return false
+
