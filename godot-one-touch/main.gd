@@ -5,7 +5,7 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF"]
+const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -87,6 +87,24 @@ var creator_selected := 0
 var creator_status := "AI connection not configured yet"
 const CREATOR_TYPES := ["KIT DESIGNER", "CLUB BADGE DESIGNER", "STADIUM BUILDER"]
 
+const SUPABASE_URL := "https://ejpbnjynjghiriwgqkta.supabase.co"
+const SUPABASE_KEY := "sb_publishable_1hLax6iswnXHkPS4aRwUxw_I6G6LAUm"
+var online_http: HTTPRequest
+var online_access_token := ""
+var online_refresh_token := ""
+var online_user_id := ""
+var online_ready := false
+var online_status := "CONNECTING"
+var online_room_id := ""
+var online_room_code := ""
+var online_room_host := false
+var online_ws := WebSocketPeer.new()
+var online_topic := ""
+var online_send_timer := 0.0
+var online_heartbeat_timer := 0.0
+var online_ws_joined := false
+var remote_players: Dictionary = {}
+
 func _ready() -> void:
 	_setup_xr()
 	_load_player_profile()
@@ -98,6 +116,7 @@ func _ready() -> void:
 	_build_scoreboard()
 	_build_fps_monitor()
 	_build_vr_menu()
+	_start_online_services()
 	# Force the avatar, starting kit and menu into their initial spawned state.
 	if avatar_root:
 		avatar_root.visible = true
@@ -109,6 +128,233 @@ func _ready() -> void:
 		vr_menu.visible = true
 	if score_label:
 		score_label.text = "ONE TOUCH  |  PLAYER HUB\nLocker room\nChoose your kit, then start training."
+
+
+func _start_online_services() -> void:
+	online_http = HTTPRequest.new()
+	online_http.timeout = 15.0
+	add_child(online_http)
+	_authenticate_online_player()
+
+func _supabase_request(method: int, path: String, payload: Variant = null, extra_headers: PackedStringArray = PackedStringArray()) -> Dictionary:
+	var headers := PackedStringArray([
+		"apikey: " + SUPABASE_KEY,
+		"Authorization: Bearer " + (online_access_token if not online_access_token.is_empty() else SUPABASE_KEY),
+		"Content-Type: application/json"
+	])
+	for header in extra_headers:
+		headers.append(header)
+	var body := "" if payload == null else JSON.stringify(payload)
+	var err := online_http.request(SUPABASE_URL + path, headers, method, body)
+	if err != OK:
+		return {"ok": false, "error": "Request start error %s" % err}
+	var response: Array = await online_http.request_completed
+	var result_code: int = response[0]
+	var http_code: int = response[1]
+	var raw: PackedByteArray = response[3]
+	var parsed: Variant = JSON.parse_string(raw.get_string_from_utf8())
+	if result_code != HTTPRequest.RESULT_SUCCESS or http_code < 200 or http_code >= 300:
+		var detail := "HTTP %d" % http_code
+		if parsed is Dictionary:
+			detail = str(parsed.get("msg", parsed.get("message", parsed.get("error_description", detail))))
+		return {"ok": false, "error": detail, "http_code": http_code}
+	return {"ok": true, "data": parsed, "http_code": http_code}
+
+func _authenticate_online_player() -> void:
+	online_status = "SIGNING IN"
+	var local := ConfigFile.new()
+	local.load("user://player_profile.cfg")
+	online_refresh_token = str(local.get_value("online", "refresh_token", ""))
+	var result: Dictionary
+	if not online_refresh_token.is_empty():
+		result = await _supabase_request(HTTPClient.METHOD_POST, "/auth/v1/token?grant_type=refresh_token", {"refresh_token": online_refresh_token})
+	else:
+		result = await _supabase_request(HTTPClient.METHOD_POST, "/auth/v1/signup", {})
+	if not result.get("ok", false):
+		online_status = "SIGN-IN REQUIRED"
+		_update_menu_text()
+		return
+	var session: Dictionary = result.get("data", {})
+	var user: Dictionary = session.get("user", {})
+	online_access_token = str(session.get("access_token", ""))
+	online_refresh_token = str(session.get("refresh_token", ""))
+	online_user_id = str(user.get("id", ""))
+	if online_access_token.is_empty() or online_user_id.is_empty():
+		online_status = "AUTH SESSION MISSING"
+		_update_menu_text()
+		return
+	local.set_value("online", "refresh_token", online_refresh_token)
+	local.save("user://player_profile.cfg")
+	await _supabase_request(HTTPClient.METHOD_POST, "/rest/v1/profiles", {"id": online_user_id, "display_name": player_name}, PackedStringArray(["Prefer: return=minimal"]))
+	var profile_result := await _supabase_request(HTTPClient.METHOD_GET, "/rest/v1/profiles?select=player_id&id=eq." + online_user_id)
+	if profile_result.get("ok", false):
+		var rows: Variant = profile_result.get("data", [])
+		if rows is Array and not rows.is_empty():
+			player_id = str(rows[0].get("player_id", player_id))
+			local.set_value("player", "id", player_id)
+			local.save("user://player_profile.cfg")
+	online_ready = true
+	online_status = "CONNECTED"
+	_update_menu_text()
+
+func _submit_cc_application() -> void:
+	if not online_ready:
+		menu_notice = "CC APPLICATION NEEDS ONLINE SIGN-IN.\\nSTATUS: " + online_status
+		_update_menu_text()
+		return
+	var payload := {"user_id": online_user_id, "player_id": player_id, "display_name": player_name, "requested_rank": "Bronze", "evidence_url": "", "status": "pending"}
+	var result := await _supabase_request(HTTPClient.METHOD_POST, "/rest/v1/cc_applications", payload, PackedStringArray(["Prefer: return=minimal"]))
+	if result.get("ok", false):
+		menu_notice = "CC APPLICATION SENT\\nPLAYER ID: %s\\nSTATUS: PENDING STAFF REVIEW\\nRanks: Bronze, Silver, Gold, Platinum, Diamond, Emerald.\\nVerified is separate." % player_id
+	else:
+		menu_notice = "CC APPLICATION FAILED\\n" + str(result.get("error", "Try again later."))
+	_update_menu_text()
+
+func _create_online_server() -> void:
+	if not online_ready:
+		menu_notice = "ONLINE SIGN-IN REQUIRED\\n" + online_status
+		_update_menu_text()
+		return
+	var code := str(randi_range(100000, 999999))
+	var payload := {"room_code": code, "visibility": "public", "team_size": 11, "status": "waiting", "created_by": online_user_id}
+	var result := await _supabase_request(HTTPClient.METHOD_POST, "/rest/v1/game_rooms", payload, PackedStringArray(["Prefer: return=representation"]))
+	if not result.get("ok", false):
+		menu_notice = "SERVER CREATE FAILED\\n" + str(result.get("error", "Try again."))
+		_update_menu_text()
+		return
+	var rows: Variant = result.get("data", [])
+	if not rows is Array or rows.is_empty():
+		menu_notice = "SERVER CREATED, BUT ROOM DETAILS WERE NOT RETURNED."
+		_update_menu_text()
+		return
+	online_room_id = str(rows[0].get("id", ""))
+	online_room_code = str(rows[0].get("room_code", code))
+	online_room_host = true
+	await _join_created_room()
+
+func _join_online_server() -> void:
+	if not online_ready:
+		menu_notice = "ONLINE SIGN-IN REQUIRED\\n" + online_status
+		_update_menu_text()
+		return
+	var result := await _supabase_request(HTTPClient.METHOD_GET, "/rest/v1/game_rooms?select=id,room_code&visibility=eq.public&status=eq.waiting&order=created_at.asc&limit=1")
+	if not result.get("ok", false):
+		menu_notice = "SERVER LIST FAILED\\n" + str(result.get("error", "Try again."))
+		_update_menu_text()
+		return
+	var rows: Variant = result.get("data", [])
+	if not rows is Array or rows.is_empty():
+		menu_notice = "NO PUBLIC SERVER FOUND. Ask your friend to create one first."
+		_update_menu_text()
+		return
+	online_room_id = str(rows[0].get("id", ""))
+	online_room_code = str(rows[0].get("room_code", ""))
+	online_room_host = false
+	await _join_created_room()
+
+func _join_created_room() -> void:
+	var member := {"room_id": online_room_id, "user_id": online_user_id, "display_name": player_name, "team": randi_range(1, 2)}
+	var joined := await _supabase_request(HTTPClient.METHOD_POST, "/rest/v1/game_room_players", member, PackedStringArray(["Prefer: return=minimal"]))
+	if not joined.get("ok", false):
+		menu_notice = "COULD NOT JOIN SERVER\\n" + str(joined.get("error", "Try again."))
+		_update_menu_text()
+		return
+	online_topic = "realtime:room:" + online_room_id
+	online_ws = WebSocketPeer.new()
+	var ws_url := "wss://ejpbnjynjghiriwgqkta.supabase.co/realtime/v1/websocket?apikey=" + SUPABASE_KEY.uri_encode() + "&vsn=1.0.0"
+	var socket_error := online_ws.connect_to_url(ws_url)
+	if socket_error != OK:
+		online_status = "WEBSOCKET ERROR %s" % socket_error
+		menu_notice = online_status
+		_update_menu_text()
+		return
+	online_ws_joined = false
+	online_heartbeat_timer = 0.0
+	menu_notice = "SERVER JOINED\\nROOM CODE: %s\\nPLAYER ID: %s\\nCONNECTING..." % [online_room_code, player_id]
+	_update_menu_text()
+
+func _poll_online_network(delta: float) -> void:
+	if online_room_id.is_empty():
+		return
+	online_ws.poll()
+	var state := online_ws.get_ready_state()
+	if state == WebSocketPeer.STATE_OPEN and not online_ws_joined:
+		online_ws.send_text(JSON.stringify(["1", "1", online_topic, "phx_join", {"config": {"broadcast": {"ack": false, "self": false}, "presence": {"key": online_user_id}, "private": true}, "access_token": online_access_token}]))
+		online_ws_joined = true
+		online_status = "LIVE ROOM " + online_room_code
+		_update_menu_text()
+	elif state == WebSocketPeer.STATE_OPEN:
+		online_heartbeat_timer += delta
+		if online_heartbeat_timer >= 25.0:
+			online_ws.send_text(JSON.stringify(["", "hb", "phoenix", "heartbeat", {}]))
+			online_heartbeat_timer = 0.0
+		online_send_timer += delta
+		if online_ws_joined and online_send_timer >= 0.10:
+			_send_online_state()
+			online_send_timer = 0.0
+		while online_ws.get_available_packet_count() > 0:
+			var packet := online_ws.get_packet().get_string_from_utf8()
+			var message: Variant = JSON.parse_string(packet)
+			if message is Array and message.size() >= 5 and str(message[3]) == "broadcast":
+				var envelope: Variant = message[4]
+				if envelope is Dictionary and str(envelope.get("event", "")) == "player_state":
+					var remote_state: Variant = envelope.get("payload", {})
+					if remote_state is Dictionary:
+						_apply_remote_player_state(remote_state)
+	elif state == WebSocketPeer.STATE_CLOSED:
+		online_ws_joined = false
+		online_status = "ROOM CONNECTION CLOSED"
+		_update_menu_text()
+
+func _send_online_state() -> void:
+	if not online_ws_joined or xr_origin == null or ball == null:
+		return
+	var p := xr_origin.global_position
+	var payload := {"player_id": player_id, "position": [p.x, p.y, p.z], "yaw": xr_origin.rotation.y}
+	if online_room_host:
+		payload["ball_position"] = [ball.global_position.x, ball.global_position.y, ball.global_position.z]
+		payload["ball_velocity"] = [ball.linear_velocity.x, ball.linear_velocity.y, ball.linear_velocity.z]
+	online_ws.send_text(JSON.stringify(["1", "2", online_topic, "broadcast", {"event": "player_state", "payload": payload}]))
+
+func _apply_remote_player_state(state: Dictionary) -> void:
+	var remote_id := str(state.get("player_id", ""))
+	if remote_id.is_empty() or remote_id == player_id:
+		return
+	if not remote_players.has(remote_id):
+		var remote := Node3D.new()
+		remote.name = "RemotePlayer_" + remote_id
+		var torso := MeshInstance3D.new()
+		var body_mesh := CapsuleMesh.new()
+		body_mesh.radius = 0.24
+		body_mesh.height = 0.82
+		torso.mesh = body_mesh
+		var body_mat := StandardMaterial3D.new()
+		body_mat.albedo_color = Color(0.74, 0.08, 0.12)
+		torso.material_override = body_mat
+		torso.position.y = 1.0
+		remote.add_child(torso)
+		var head := MeshInstance3D.new()
+		var head_mesh := SphereMesh.new()
+		head_mesh.radius = 0.14
+		head_mesh.height = 0.28
+		head.mesh = head_mesh
+		head.position.y = 1.58
+		remote.add_child(head)
+		add_child(remote)
+		remote_players[remote_id] = remote
+	var remote_player: Node3D = remote_players[remote_id]
+	var pos: Array = state.get("position", [])
+	if pos.size() == 3:
+		remote_player.global_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+	remote_player.rotation.y = float(state.get("yaw", 0.0))
+	if not online_room_host and ball and state.get("ball_position", []) is Array:
+		var bp: Array = state.get("ball_position", [])
+		var bv: Array = state.get("ball_velocity", [])
+		if bp.size() == 3:
+			ball.global_position = Vector3(float(bp[0]), float(bp[1]), float(bp[2]))
+		if bv.size() == 3:
+			ball.linear_velocity = Vector3(float(bv[0]), float(bv[1]), float(bv[2]))
+
 
 func _setup_xr() -> void:
 	var xr := XRServer.find_interface("OpenXR")
@@ -608,7 +854,7 @@ func _update_menu_text() -> void:
 		menu_label.text = "ONE TOUCH  |  EDIT PLAYER NAME\n\nNAME: %s_\n\n%s\n\nLEFT STICK: choose key\nRIGHT TRIGGER: enter key\nSAVE to finish" % [name_draft, key_list]
 		return
 	if cc_badges_open:
-		menu_label.text = "ONE TOUCH  |  CREATOR BADGES\n\nBRONZE  |  5,000 views\nSILVER  |  15,000 views\nGOLD  |  40,000 views\nDIAMOND  |  100,000 views\nELITE  |  250,000 views\n\n3+ One Touch videos required.\nViews are checked by staff.\nNo bought or artificial views.\nCC and VERIFIED are separate.\nRIGHT TRIGGER: back"
+		menu_label.text = "ONE TOUCH  |  CREATOR BADGES\n\nBRONZE  |  SILVER  |  GOLD\nPLATINUM  |  DIAMOND  |  EMERALD\n\nApply for CC review using your Player ID.\nStaff review every application.\nVERIFIED is separate from CC.\nRIGHT TRIGGER: back"
 		return
 	if not menu_notice.is_empty():
 		menu_label.text = "ONE TOUCH  |  INFORMATION\n\n" + menu_notice + "\n\nRIGHT TRIGGER: back"
@@ -782,8 +1028,14 @@ func _handle_vr_controls(delta: float) -> void:
 				menu_notice = "VERIFIED IS STAFF-REVIEWED. It is separate from CC status and is not automatically awarded."
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "MULTIPLAYER":
-				menu_notice = "ONLINE MATCHMAKING IS NOT CONNECTED YET. Live multiplayer is not available in this build."
+				menu_notice = "ONE TOUCH ONLINE\nSTATUS: %s\nChoose CREATE ONLINE SERVER, then your friend chooses JOIN ONLINE SERVER." % online_status
 				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "CREATE ONLINE SERVER":
+				_create_online_server()
+			elif SHOP_ITEMS[selected_item] == "JOIN ONLINE SERVER":
+				_join_online_server()
+			elif SHOP_ITEMS[selected_item] == "CC APPLY":
+				_submit_cc_application()
 			elif SHOP_ITEMS[selected_item] == "HOW TO PLAY":
 				tutorial_step = 0
 				_update_menu_text()
@@ -1217,6 +1469,7 @@ func _process(delta: float) -> void:
 	_update_legs_from_player_motion(delta)
 	_update_goalkeeper(delta)
 	_update_opponent_player(delta)
+	_poll_online_network(delta)
 	if not menu_open and match_time > 0.0:
 		match_time = maxf(0.0, match_time - delta)
 		if score_label:
