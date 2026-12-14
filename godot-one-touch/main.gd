@@ -774,9 +774,12 @@ func _cylinder_visual(at: Vector3, top_radius: float, bottom_radius: float, heig
 
 func _build_vr_menu() -> void:
 	vr_menu = Node3D.new()
-	vr_menu.name = "InGameVRMenu"
-	xr_camera.add_child(vr_menu)
-	vr_menu.position = Vector3(0, -0.04, -1.75)
+	vr_menu.name = "WorldSpaceVRHub"
+	add_child(vr_menu)
+	# Place the hub in front of the headset once. It stays fixed in the room
+	# instead of following every head movement like a flat HUD.
+	vr_menu.global_transform = xr_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, -0.04, -1.75))
+	_build_vr_lobby_environment()
 	var panel := MeshInstance3D.new()
 	var panel_mesh := BoxMesh.new()
 	panel_mesh.size = Vector3(2.15, 1.55, 0.04)
@@ -830,6 +833,23 @@ func _capture_photo() -> void:
 	menu_open = was_visible
 	_update_menu_text()
 
+func _build_vr_lobby_environment() -> void:
+	# A small physical changing-room space around the hub; these are world
+	# objects, not a screen overlay, so players can look around them in VR.
+	var floor := _box_visual_node(Vector3(5.2, 0.12, 4.2), Vector3(0, -1.12, 0.85), Color(0.035, 0.055, 0.075))
+	floor.name = "VRLobbyFloor"
+	vr_menu.add_child(floor)
+	var back_wall := _box_visual_node(Vector3(5.2, 3.2, 0.12), Vector3(0, 0.48, 1.95), Color(0.018, 0.035, 0.06))
+	back_wall.name = "VRLobbyBackWall"
+	vr_menu.add_child(back_wall)
+	var left_wall := _box_visual_node(Vector3(0.12, 3.2, 4.0), Vector3(-2.55, 0.48, 0.0), Color(0.025, 0.045, 0.07))
+	vr_menu.add_child(left_wall)
+	var right_wall := _box_visual_node(Vector3(0.12, 3.2, 4.0), Vector3(2.55, 0.48, 0.0), Color(0.025, 0.045, 0.07))
+	vr_menu.add_child(right_wall)
+	var floor_line := _box_visual_node(Vector3(4.8, 0.018, 0.035), Vector3(0, -1.045, -0.35), Color(0.04, 0.42, 0.72))
+	vr_menu.add_child(floor_line)
+	var ceiling_strip := _box_visual_node(Vector3(3.4, 0.035, 0.12), Vector3(0, 1.72, 0.65), Color(0.05, 0.48, 0.82))
+	vr_menu.add_child(ceiling_strip)
 func _build_locker_display() -> void:
 	# Compact 3D changing-room dressing around the floating menu.
 	var locker_body := _box_visual_node(Vector3(0.48, 1.28, 0.30), Vector3(1.18, 0.02, 0.16), Color(0.035, 0.055, 0.09))
@@ -964,7 +984,7 @@ func _update_menu_text() -> void:
 	for i in range(SHOP_ITEMS.size()):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH  |  PLAYER HUB\nWelcome, %s\nPLAYER ID: %s   RATING: %d\nMAP: %s\nPLAY  |  LOCKER  |  PROFILE\nSETTINGS  |  SHOP  |  TUTORIAL\n\nSELECTED: %s%s\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select\nMENU BUTTON: close / open" % [player_name, player_id, profile_rating, active_map, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH  |  PLAYER HUB\nWelcome, %s\nPLAYER ID: %s   RATING: %d\nMAP: %s\nPLAY  |  LOCKER  |  PROFILE\nSETTINGS  |  SHOP  |  TUTORIAL\n\nSELECTED: %s%s\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select\nLOOK AROUND: explore the 3D changing room\nMENU BUTTON: close / open" % [player_name, player_id, profile_rating, active_map, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -1039,6 +1059,8 @@ func _handle_vr_controls(delta: float) -> void:
 	var menu_pressed := left_controller.is_button_pressed(&"ax_button") or left_controller.is_button_pressed(&"by_button") or right_controller.is_button_pressed(&"ax_button") or right_controller.is_button_pressed(&"by_button")
 	if menu_pressed and not menu_was_pressed:
 		menu_open = not menu_open
+		if menu_open:
+			vr_menu.global_transform = xr_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, -0.04, -1.75))
 		vr_menu.visible = menu_open
 	menu_was_pressed = menu_pressed
 	_update_avatar_attachment()
