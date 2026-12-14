@@ -5,7 +5,7 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "PLAYER PROFILE", "HOW TO PLAY", "TAKE PHOTO", "START TRAINING"]
+const SHOP_ITEMS := ["PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -70,6 +70,7 @@ var menu_nav_cooldown := 0.0
 var shop_preview_torso: MeshInstance3D
 var equipped_item := 0
 var creator_open := false
+var cc_badges_open := false
 var creator_selected := 0
 var creator_status := "AI connection not configured yet"
 const CREATOR_TYPES := ["KIT DESIGNER", "CLUB BADGE DESIGNER", "STADIUM BUILDER"]
@@ -408,6 +409,9 @@ func _build_avatar() -> void:
 	avatar_root.add_child(left_leg)
 	right_leg = _cylinder_visual(Vector3(0.13, -1.12, 0.0), 0.105, 0.135, 0.56, Color(0.91, 0.93, 0.96))
 	avatar_root.add_child(right_leg)
+	# Defined knee joints help the two-part tracked legs read clearly in VR.
+	avatar_root.add_child(_sphere_visual(Vector3(-0.13, -0.91, -0.012), 0.115, Color(0.12, 0.13, 0.17)))
+	avatar_root.add_child(_sphere_visual(Vector3(0.13, -0.91, -0.012), 0.115, Color(0.12, 0.13, 0.17)))
 	# Contrasting sock cuffs and two thin team-colour bands stay attached while the leg tracks.
 	for sock in [left_leg, right_leg]:
 		var cuff := _cylinder_visual(Vector3(0.0, 0.19, 0.0), 0.108, 0.14, 0.075, Color(0.98, 0.98, 1.0))
@@ -580,6 +584,9 @@ func _load_player_profile() -> void:
 func _update_menu_text() -> void:
 	if menu_label == null:
 		return
+	if cc_badges_open:
+		menu_label.text = "ONE TOUCH  |  CREATOR BADGES\n\nBRONZE  |  5,000 views\nSILVER  |  15,000 views\nGOLD  |  40,000 views\nDIAMOND  |  100,000 views\nELITE  |  250,000 views\n\n3+ One Touch videos required.\nViews are checked by staff.\nNo bought or artificial views.\nCC and VERIFIED are separate.\nRIGHT TRIGGER: back"
+		return
 	if tutorial_step >= 0:
 		var step_index := clampi(tutorial_step, 0, TUTORIAL_STEPS.size() - 1)
 		menu_label.text = "ONE TOUCH  |  HOW TO PLAY\nPLAYER ID: %s\n\nSTEP %d / %d\n%s\n\nRIGHT TRIGGER: next step\nMENU BUTTON: exit tutorial" % [player_id, step_index + 1, TUTORIAL_STEPS.size(), TUTORIAL_STEPS[step_index]]
@@ -595,7 +602,7 @@ func _update_menu_text() -> void:
 	for i in range(SHOP_ITEMS.size()):
 		var prefix := "▶ " if i == selected_item else "   "
 		catalogue += prefix + SHOP_ITEMS[i] + "\n"
-	menu_label.text = "ONE TOUCH  |  PLAYER LOCKER\nPLAYER ID: %s\nSelected: %s%s\n\nLOCKER  •  KITS, BOOTS, SOCKS & COSMETICS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select / equip\nMENU BUTTON: close / open" % [player_id, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
+	menu_label.text = "ONE TOUCH  |  MAIN MENU + LOCKER\nPLAYER ID: %s\nSelected: %s%s\n\nPLAY  •  MULTIPLAYER  •  PROFILE\nCC BADGES  •  VERIFIED  •  TUTORIAL\nLOCKER  •  KITS, BOOTS & COSMETICS\n%s\nLEFT STICK: browse\nRIGHT TRIGGER: select\nMENU BUTTON: close / open" % [player_id, SHOP_ITEMS[selected_item], "  [EQUIPPED]" if equipped_item == selected_item else "", catalogue]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -623,7 +630,7 @@ func _box_visual_node(size: Vector3, at: Vector3, tint: Color) -> MeshInstance3D
 
 func _apply_selected_item() -> void:
 	var item_name: String = SHOP_ITEMS[selected_item]
-	if item_name in ["PLAYER PROFILE", "HOW TO PLAY", "TAKE PHOTO", "START TRAINING"]:
+	if item_name in ["PLAYER PROFILE", "HOW TO PLAY", "TAKE PHOTO", "START TRAINING", "PLAY TRAINING", "MULTIPLAYER", "CC BADGES", "VERIFIED BADGE"]:
 		return
 	equipped_item = selected_item
 	var kit_colors := {
@@ -686,7 +693,10 @@ func _handle_vr_controls(delta: float) -> void:
 			menu_nav_cooldown = 0.22
 			_update_menu_text()
 		if trigger_pressed and not trigger_was_pressed:
-			if tutorial_step >= 0:
+			if cc_badges_open:
+				cc_badges_open = false
+				_update_menu_text()
+			elif tutorial_step >= 0:
 				tutorial_step += 1
 				if tutorial_step >= TUTORIAL_STEPS.size():
 					tutorial_step = -1
@@ -696,6 +706,15 @@ func _handle_vr_controls(delta: float) -> void:
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "PLAYER PROFILE":
 				creator_status = "YOUR PLAYER ID: " + player_id
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "CC BADGES":
+				cc_badges_open = true
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "VERIFIED BADGE":
+				creator_status = "VERIFIED IS STAFF-REVIEWED AND SEPARATE FROM CC STATUS."
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "MULTIPLAYER":
+				creator_status = "ONLINE MATCHMAKING IS NOT CONNECTED IN THIS BUILD YET."
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "HOW TO PLAY":
 				tutorial_step = 0
