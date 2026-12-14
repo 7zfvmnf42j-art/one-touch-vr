@@ -1620,6 +1620,15 @@ func _update_fps_monitor(delta: float) -> void:
 	var frame_ms := 1000.0 / maxf(float(current_fps), 1.0)
 	fps_label.text = "FPS: %d  |  %.1f ms" % [current_fps, frame_ms]
 
+func _reset_ball() -> void:
+	# Reset the existing physics body after a goal or if it falls out of the pitch.
+	if ball == null:
+		return
+	ball.global_position = BALL_START
+	ball.linear_velocity = Vector3.ZERO
+	ball.angular_velocity = Vector3.ZERO
+	ball.sleeping = false
+
 func _physics_process(delta: float) -> void:
 	if ball == null:
 		return
