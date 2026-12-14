@@ -635,9 +635,9 @@ func _animate_player_legs(stick: Vector2, delta: float) -> void:
 	# Converting through avatar_root keeps the boots attached when the player turns
 	# or moves around the room instead of leaving them at old world coordinates.
 	if xr_active and left_controller and right_controller:
+		var hand_rest_height := head_height - 0.55
 		if left_controller.position.length() > 0.12:
 			var tracked_left := avatar_root.to_local(left_controller.global_position)
-			var hand_rest_height := head_height - 0.55
 			# Hands resting around waist height put the virtual boots on the turf.
 			# Raising a hand lifts that foot; pushing it away from the body moves
 			# the foot forward (negative local Z), exactly like arm-to-foot controls.
@@ -648,7 +648,6 @@ func _animate_player_legs(stick: Vector2, delta: float) -> void:
 			)
 		if right_controller.position.length() > 0.12:
 			var tracked_right := avatar_root.to_local(right_controller.global_position)
-			var hand_rest_height := head_height - 0.55
 			right_target = Vector3(
 				clampf(tracked_right.x * 1.18, 0.055, 0.72),
 				clampf(0.08 + (tracked_right.y - hand_rest_height) * 1.25, 0.055, 1.18),
