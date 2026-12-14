@@ -1674,36 +1674,9 @@ func _update_legs_from_player_motion(delta: float) -> void:
 	_animate_player_legs(Vector2.ZERO, delta)
 
 func _animate_player_legs(_stick: Vector2, _delta: float) -> void:
-	if avatar_root == null or xr_camera == null:
-		return
-	var head_height := clampf(xr_camera.position.y, 1.1, 2.1)
-	var hip_height := maxf(0.35, head_height - 0.78)
-	var left_hip := Vector3(-0.13, hip_height, 0.0)
-	var right_hip := Vector3(0.13, hip_height, 0.0)
-	var left_target := Vector3(-0.13, 0.08, 0.0)
-	var right_target := Vector3(0.13, 0.08, 0.0)
-	var left_pose := Basis.IDENTITY
-	var right_pose := Basis.IDENTITY
-
-	# Each Quest controller is the direct input for its matching foot.
-	# Neutral hand positions are calibrated into a natural shoulder-width stance.
-	# There is deliberately no automatic walking or kicking animation.
-	if xr_active and left_controller != null and right_controller != null:
-		var neutral_hand_height := head_height - 0.55
-		if left_controller.position.length() > 0.12:
-			var tracked_left := avatar_root.to_local(left_controller.global_position)
-			left_target = Vector3(
-				clampf(-0.13 + (tracked_left.x + 0.25) * 1.35, -0.72, -0.045),
-				clampf(0.07 + (tracked_left.y - neutral_hand_height) * 1.65, 0.055, 1.30),
-				clampf((tracked_left.z + 0.22) * 1.55, -0.82, 0.72)
-			)
-			left_pose = avatar_root.global_transform.basis.invefunc _animate_player_legs(_stick: Vector2, _delta: float) -> void:
-	# HALFTIME-style tracking is handled by each boot being parented to its
-	# matching XRController3D. No procedural gait, IK, knees or thigh animation.
+	# HALFTIME-style controller boots are parented directly to their controllers.
+	# No automatic gait, knee solver or procedural leg animation is used.
 	pass
-
-RO
-
 func _box_body(node_name: String, size: Vector3, at: Vector3, _tint: Color) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = node_name
