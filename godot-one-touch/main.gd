@@ -26,6 +26,8 @@ var goalkeeper_right_leg: MeshInstance3D
 var goalkeeper_gait_phase := 0.0
 var opponent_left_leg: MeshInstance3D
 var opponent_right_leg: MeshInstance3D
+var opponent_left_arm: MeshInstance3D
+var opponent_right_arm: MeshInstance3D
 var opponent_gait_phase := 0.0
 var goalkeeper_dive := 0.0
 var player_id := ""
@@ -915,6 +917,12 @@ func _build_opponent_player() -> void:
 	opponent_player.add_child(shirt)
 	var head := _sphere_visual(Vector3(0.0, 1.65, 0.0), 0.16, Color(0.68, 0.48, 0.34))
 	opponent_player.add_child(head)
+	opponent_left_arm = _capsule_visual(Vector3(-0.39, 0.98, 0.0), Vector3(0.15, 0.68, 0.15), Color(0.78, 0.08, 0.10))
+	opponent_left_arm.rotation.z = -0.18
+	opponent_player.add_child(opponent_left_arm)
+	opponent_right_arm = _capsule_visual(Vector3(0.39, 0.98, 0.0), Vector3(0.15, 0.68, 0.15), Color(0.78, 0.08, 0.10))
+	opponent_right_arm.rotation.z = 0.18
+	opponent_player.add_child(opponent_right_arm)
 	var left_leg_mesh := _capsule_visual(Vector3(-0.14, 0.28, 0.0), Vector3(0.16, 0.62, 0.16), Color(0.08, 0.08, 0.1))
 	opponent_player.add_child(left_leg_mesh)
 	opponent_left_leg = left_leg_mesh
@@ -937,6 +945,12 @@ func _update_opponent_player(delta: float) -> void:
 		opponent_left_leg.rotation.x = sin(opponent_gait_phase) * 0.52 * gait_weight
 	if opponent_right_leg:
 		opponent_right_leg.rotation.x = sin(opponent_gait_phase + PI) * 0.52 * gait_weight
+	if opponent_left_arm:
+		opponent_left_arm.rotation.x = sin(opponent_gait_phase + PI) * 0.38 * gait_weight
+	if opponent_right_arm:
+		opponent_right_arm.rotation.x = sin(opponent_gait_phase) * 0.38 * gait_weight
+	if opponent_player:
+		opponent_player.position.y = absf(sin(opponent_gait_phase * 2.0)) * 0.035 * gait_weight
 	var look_target := Vector3(ball.global_position.x, opponent_player.global_position.y, ball.global_position.z)
 	if opponent_player.global_position.distance_to(look_target) > 0.05:
 		opponent_player.look_at(look_target, Vector3.UP)
