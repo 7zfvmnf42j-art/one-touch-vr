@@ -1125,7 +1125,7 @@ func _update_menu_text() -> void:
 		menu_label.position = Vector3(-1.46, 0.94, -0.105)
 		menu_label.font_size = 30
 		menu_label.pixel_size = 0.00165
-		menu_label.text = "ONE TOUCH RADIO\\n\\nFAVOURITE ARTISTS\\n%s\\nTRIGGER: add / remove favourite\\n\\nAPPLE MUSIC: NOT CONNECTED\\nQuest playback integration still needs a supported native bridge." % artist_lines
+		menu_label.text = "ONE TOUCH RADIO\n\nFAVOURITE ARTISTS\n%s\nTRIGGER: add / remove favourite\n\nAPPLE MUSIC: NOT CONNECTED\nQuest playback integration still needs a supported native bridge." % artist_lines
 		return
 	if name_editor_open:
 		var key_list := ""
@@ -1151,10 +1151,9 @@ func _update_menu_text() -> void:
 		menu_label.text = "ONE TOUCH VR  |  TEAM AI CREATOR\n\nCreate designs for your own team.\nTeam ownership will be required.\n\n%s\n\nSTATUS: %s\n\nAI generation will activate\nafter the secure AI service is connected.\nLEFT STICK: browse\nMENU BUTTON: back / close" % [creator_list, creator_status]
 		return
 	var current_item: String = SHOP_ITEMS[selected_item]
-	menu_label.position = Vector3(-1.46, 0.94, -0.105)
-	menu_label.font_size = 32
-	menu_label.pixel_size = 0.00165
+	menu_label.position = Vector3(-1.43, 0.91, -0.11)
 	menu_label.font_size = 22
+	menu_label.pixel_size = 0.0015
 	menu_label.position = Vector3(-1.43, 0.91, -0.11)
 	menu_label.text = "WELCOME BACK, %s     %d OVR\n%s  •  %s" % [player_name.to_upper(), profile_rating, player_id, active_map]
 
