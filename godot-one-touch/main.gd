@@ -1198,6 +1198,9 @@ func _handle_vr_controls(delta: float) -> void:
 		return
 	var menu_pressed := left_controller.is_button_pressed(&"ax_button") or left_controller.is_button_pressed(&"by_button") or right_controller.is_button_pressed(&"ax_button") or right_controller.is_button_pressed(&"by_button")
 	if menu_pressed and not menu_was_pressed:
+		if menu_open and radio_open:
+			radio_open = false
+			_update_menu_text()
 		menu_open = not menu_open
 		if menu_open:
 			vr_menu.global_transform = xr_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, -0.04, -1.75))
