@@ -669,6 +669,14 @@ func _build_avatar() -> void:
 	avatar_root.add_child(avatar_torso)
 	avatar_shorts = _box_visual_node(Vector3(0.43, 0.27, 0.34), Vector3(0.0, 0.82, 0.0), Color(0.035, 0.045, 0.075))
 	avatar_root.add_child(avatar_shorts)
+	left_thigh = _capsule_visual(Vector3(-0.13, 0.48, 0.0), Vector3(0.19, 0.48, 0.19), Color(0.055, 0.065, 0.09))
+	right_thigh = _capsule_visual(Vector3(0.13, 0.48, 0.0), Vector3(0.19, 0.48, 0.19), Color(0.055, 0.065, 0.09))
+	left_leg = _capsule_visual(Vector3(-0.13, 0.16, 0.0), Vector3(0.145, 0.42, 0.145), Color(0.93, 0.94, 0.91))
+	right_leg = _capsule_visual(Vector3(0.13, 0.16, 0.0), Vector3(0.145, 0.42, 0.145), Color(0.93, 0.94, 0.91))
+	left_knee_joint = _sphere_visual(Vector3(-0.13, 0.30, 0.0), 0.095, Color(0.055, 0.065, 0.09))
+	right_knee_joint = _sphere_visual(Vector3(0.13, 0.30, 0.0), 0.095, Color(0.055, 0.065, 0.09))
+	for leg_part in [left_thigh, right_thigh, left_leg, right_leg, left_knee_joint, right_knee_joint]:
+		avatar_root.add_child(leg_part)
 	avatar_left_sleeve = _capsule_visual(Vector3(-0.30, 0.95, 0.0), Vector3(0.19, 0.43, 0.19), Color(0.035, 0.20, 0.78))
 	avatar_left_sleeve.rotation.z = -0.28
 	avatar_root.add_child(avatar_left_sleeve)
@@ -755,8 +763,6 @@ func _build_vr_menu() -> void:
 	vr_menu = Node3D.new()
 	vr_menu.name = "WorldSpaceVRHub"
 	add_child(vr_menu)
-	# Place the hub in front of the headset once. It stays fixed in the room
-	# instead of following every head movement like a flat HUD.
 	vr_menu.global_transform = xr_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, -0.04, -1.75))
 	_build_vr_lobby_environment()
 	var panel := MeshInstance3D.new()
@@ -764,21 +770,57 @@ func _build_vr_menu() -> void:
 	panel_mesh.size = Vector3(3.25, 3.55, 0.05)
 	panel.mesh = panel_mesh
 	var panel_mat := StandardMaterial3D.new()
-	panel_mat.albedo_color = Color(0.025, 0.045, 0.08, 0.96)
+	panel_mat.albedo_color = Color(0.012, 0.025, 0.045, 0.98)
 	panel_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	panel_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	panel.material_override = panel_mat
 	vr_menu.add_child(panel)
+	for edge in [-1.0, 1.0]:
+		var trim := _box_visual_node(Vector3(0.025, 3.35, 0.018), Vector3(edge * 1.59, 0.0, -0.045), Color(0.035, 0.42, 0.82))
+		vr_menu.add_child(trim)
+	var header_line := _box_visual_node(Vector3(3.05, 0.018, 0.02), Vector3(0.0, 1.12, -0.055), Color(0.035, 0.42, 0.82))
+	vr_menu.add_child(header_line)
 	_build_locker_display()
-	menu_label = Label3D.new()
 	var logo := Sprite3D.new()
 	logo.name = "OneTouchVRLogo"
 	logo.texture = load("res://one_touch_logo.svg") as Texture2D
-	logo.pixel_size = 0.00145
-	logo.position = Vector3(0.0, 1.48, -0.045)
+	logo.pixel_size = 0.00135
+	logo.position = Vector3(-1.36, 1.43, -0.065)
 	logo.shaded = false
 	vr_menu.add_child(logo)
-	menu_label.position = Vector3(-1.48, 0.93, -0.035)
+	var brand := Label3D.new()
+	brand.name = "OneTouchMenuBrand"
+	brand.text = "ONE TOUCH"
+	brand.font_size = 42
+	brand.pixel_size = 0.0015
+	brand.position = Vector3(-0.82, 1.43, -0.07)
+	brand.modulate = Color(0.96, 0.98, 1.0)
+	brand.shaded = false
+	vr_menu.add_child(brand)
+	var subtitle := Label3D.new()
+	subtitle.name = "OneTouchMenuSubtitle"
+	subtitle.text = "VR FOOTBALL  •  PLAYER HUB"
+	subtitle.font_size = 19
+	subtitle.pixel_size = 0.00145
+	subtitle.position = Vector3(-1.42, 1.20, -0.07)
+	subtitle.modulate = Color(0.42, 0.72, 0.92)
+	subtitle.shaded = false
+	vr_menu.add_child(subtitle)
+	menu_label = Label3D.new()
+	menu_label.name = "OneTouchMenuStatus"
+	menu_label.position = Vector3(-1.43, 0.91, -0.11)
+	menu_label.font_size = 23
+	menu_label.pixel_size = 0.0015
+	menu_label.modulate = Color(0.91, 0.95, 1.0)
+	menu_label.shaded = false
+	menu_label.no_depth_test = true
+	vr_menu.add_child(menu_label)
+	_build_shop_preview()
+	_build_physical_menu_cards()
+	_update_menu_text()
+	menu_open = true
+	vr_menu.visible = true
+
 
 func _build_halftime_boot(controller: XRController3D) -> MeshInstance3D:
 	# Ported from HALFTIME's GodotProject/scripts/main.gd.
@@ -809,18 +851,6 @@ func _make_boot_material(tint: Color) -> StandardMaterial3D:
 	material.roughness = 0.68
 	return material
 
-	menu_label.font_size = 34
-	menu_label.pixel_size = 0.00175
-	menu_label.modulate = Color(0.95, 0.97, 1.0)
-	menu_label.text = "PLAYER  |  SHOP\n\nPLAYER PREVIEW\nBlue home kit\n\nSHOP ITEMS"
-	vr_menu.add_child(menu_label)
-	_build_shop_preview()
-	_build_physical_menu_cards()
-	_update_menu_text()
-	# Show the menu immediately on entering VR so players are never dropped
-	# into an empty stadium with no way to discover the controls.
-	menu_open = true
-	vr_menu.visible = true
 
 
 func _capture_photo() -> void:
@@ -1124,7 +1154,9 @@ func _update_menu_text() -> void:
 	menu_label.position = Vector3(-1.46, 0.94, -0.105)
 	menu_label.font_size = 32
 	menu_label.pixel_size = 0.00165
-	menu_label.text = "PLAYER HUB     %s   |   %d OVR\n%s   •   %s   •   %s" % [player_name, profile_rating, current_item, player_id, active_map]
+	menu_label.font_size = 22
+	menu_label.position = Vector3(-1.43, 0.91, -0.11)
+	menu_label.text = "WELCOME BACK, %s     %d OVR\n%s  •  %s" % [player_name.to_upper(), profile_rating, player_id, active_map]
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -1389,6 +1421,21 @@ func _update_avatar_attachment() -> void:
 		avatar_torso.position = Vector3(0.0, head_height - 0.62, 0.0)
 	if avatar_shorts:
 		avatar_shorts.position = Vector3(0.0, head_height - 0.91, 0.0)
+	var left_hip := Vector3(-0.13, head_height - 1.00, 0.0)
+	var right_hip := Vector3(0.13, head_height - 1.00, 0.0)
+	if left_foot_visual and right_foot_visual:
+		var left_ankle := _limit_ankle_reach(left_hip, avatar_root.to_local(left_foot_visual.global_position), 1.18)
+		var right_ankle := _limit_ankle_reach(right_hip, avatar_root.to_local(right_foot_visual.global_position), 1.18)
+		var left_knee := left_hip.lerp(left_ankle, 0.52)
+		var right_knee := right_hip.lerp(right_ankle, 0.52)
+		_update_leg_segment(left_thigh, left_hip, left_knee)
+		_update_leg_segment(right_thigh, right_hip, right_knee)
+		_update_leg_segment(left_leg, left_knee, left_ankle)
+		_update_leg_segment(right_leg, right_knee, right_ankle)
+		if left_knee_joint:
+			left_knee_joint.position = left_knee
+		if right_knee_joint:
+			right_knee_joint.position = right_knee
 	# In this control scheme the real controller arms drive the virtual legs.
 	# Hide the avatar's rendered arms so they do not appear as duplicate limbs.
 	if avatar_left_sleeve:
