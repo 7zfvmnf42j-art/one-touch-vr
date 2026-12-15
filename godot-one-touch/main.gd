@@ -774,6 +774,18 @@ func _build_vr_menu() -> void:
 	logo.shaded = false
 	vr_menu.add_child(logo)
 	menu_label.position = Vector3(-1.48, 0.93, -0.035)
+	menu_label.font_size = 34
+	menu_label.pixel_size = 0.00175
+	menu_label.modulate = Color(0.95, 0.97, 1.0)
+	menu_label.text = "PLAYER  |  SHOP\n\nPLAYER PREVIEW\nBlue home kit\n\nSHOP ITEMS"
+	vr_menu.add_child(menu_label)
+	_build_shop_preview()
+	_build_physical_menu_cards()
+	_update_menu_text()
+	# Show the menu immediately on entering VR so players are never dropped
+	# into an empty stadium with no way to discover the controls.
+	menu_open = true
+	vr_menu.visible = true
 
 func _build_halftime_boot(controller: XRController3D) -> MeshInstance3D:
 	# Ported from HALFTIME's GodotProject/scripts/main.gd.
@@ -803,19 +815,6 @@ func _make_boot_material(tint: Color) -> StandardMaterial3D:
 	material.albedo_color = tint
 	material.roughness = 0.68
 	return material
-
-	menu_label.font_size = 34
-	menu_label.pixel_size = 0.00175
-	menu_label.modulate = Color(0.95, 0.97, 1.0)
-	menu_label.text = "PLAYER  |  SHOP\n\nPLAYER PREVIEW\nBlue home kit\n\nSHOP ITEMS"
-	vr_menu.add_child(menu_label)
-	_build_shop_preview()
-	_build_physical_menu_cards()
-	_update_menu_text()
-	# Show the menu immediately on entering VR so players are never dropped
-	# into an empty stadium with no way to discover the controls.
-	menu_open = true
-	vr_menu.visible = true
 
 
 func _capture_photo() -> void:
