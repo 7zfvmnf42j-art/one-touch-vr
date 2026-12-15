@@ -1121,7 +1121,7 @@ func _update_menu_text() -> void:
 		for i in range(RADIO_ARTISTS.size()):
 			var artist: String = RADIO_ARTISTS[i]
 			var favourite := radio_favourites.has(artist)
-			artist_lines += ("▶ " if i == radio_selected_artist else "   ") + artist + ("  ★" if favourite else "") + "\\n"
+			artist_lines += ("▶ " if i == radio_selected_artist else "   ") + artist + ("  ★" if favourite else "") + "\n"
 		menu_label.position = Vector3(-1.46, 0.94, -0.105)
 		menu_label.font_size = 30
 		menu_label.pixel_size = 0.00165
