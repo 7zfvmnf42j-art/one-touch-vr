@@ -5,7 +5,7 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
+const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -76,7 +76,7 @@ var vr_menu_cards: Array[MeshInstance3D] = []
 var vr_menu_pointer: MeshInstance3D
 var vr_menu_pointer_beam: MeshInstance3D
 var pointer_hovered_item := -1
-var vr_menu_card_items := ["PLAY", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "MULTIPLAYER"]
+var vr_menu_card_items := ["PLAY", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "ONE TOUCH RADIO", "MAP SELECT", "MULTIPLAYER"]
 var menu_open := false
 var selected_item := 0
 var menu_was_pressed := false
@@ -94,6 +94,10 @@ var shop_preview_torso: MeshInstance3D
 var equipped_item := 0
 var creator_open := false
 var cc_badges_open := false
+var radio_open := false
+var radio_selected_artist := 0
+const RADIO_ARTISTS := ["Juice WRLD", "XXXTentacion", "Drake", "Travis Scott", "Central Cee", "Dave", "Future", "21 Savage", "Lil Uzi Vert", "Polo G"]
+var radio_favourites: Array[String] = []
 var menu_notice := ""
 var creator_selected := 0
 var creator_status := "AI connection not configured yet"
@@ -120,6 +124,7 @@ var remote_players: Dictionary = {}
 func _ready() -> void:
 	_setup_xr()
 	_load_player_profile()
+	_load_radio_favourites()
 	_build_stadium()
 	_build_player_rig()
 	_build_ball()
@@ -1063,8 +1068,34 @@ func _apply_map_selection(map_name: String) -> void:
 	menu_notice = "MAP SELECTED: " + active_map + "\nThe selected pitch theme is now active."
 	_update_menu_text()
 
+func _load_radio_favourites() -> void:
+	var config := ConfigFile.new()
+	if config.load("user://player_profile.cfg") == OK:
+		var saved: Variant = config.get_value("radio", "favourites", [])
+		if saved is Array:
+			for artist in saved:
+				if str(artist) in RADIO_ARTISTS and not radio_favourites.has(str(artist)):
+					radio_favourites.append(str(artist))
+
+func _save_radio_favourites() -> void:
+	var config := ConfigFile.new()
+	config.load("user://player_profile.cfg")
+	config.set_value("radio", "favourites", radio_favourites)
+	config.save("user://player_profile.cfg")
+
 func _update_menu_text() -> void:
 	if menu_label == null:
+		return
+	if radio_open:
+		var artist_lines := ""
+		for i in range(RADIO_ARTISTS.size()):
+			var artist: String = RADIO_ARTISTS[i]
+			var favourite := radio_favourites.has(artist)
+			artist_lines += ("▶ " if i == radio_selected_artist else "   ") + artist + ("  ★" if favourite else "") + "\\n"
+		menu_label.position = Vector3(-1.46, 0.94, -0.105)
+		menu_label.font_size = 30
+		menu_label.pixel_size = 0.00165
+		menu_label.text = "ONE TOUCH RADIO\\n\\nFAVOURITE ARTISTS\\n%s\\nTRIGGER: add / remove favourite\\n\\nAPPLE MUSIC: NOT CONNECTED\\nQuest playback integration still needs a supported native bridge." % artist_lines
 		return
 	if name_editor_open:
 		var key_list := ""
@@ -1179,7 +1210,11 @@ func _handle_vr_controls(delta: float) -> void:
 	var turn_stick := right_controller.get_vector2(&"primary")
 	if menu_open:
 		menu_nav_cooldown = maxf(0.0, menu_nav_cooldown - delta)
-		if menu_nav_cooldown <= 0.0 and name_editor_open and (absf(stick.x) > 0.65 or absf(stick.y) > 0.65):
+		if menu_nav_cooldown <= 0.0 and radio_open and absf(stick.y) > 0.65:
+			radio_selected_artist = posmod(radio_selected_artist + (-1 if stick.y > 0.0 else 1), RADIO_ARTISTS.size())
+			menu_nav_cooldown = 0.22
+			_update_menu_text()
+		elif menu_nav_cooldown <= 0.0 and name_editor_open and (absf(stick.x) > 0.65 or absf(stick.y) > 0.65):
 			name_char_index = posmod(name_char_index + (1 if stick.x > 0.65 or stick.y > 0.65 else -1), NAME_KEYS.size())
 			menu_nav_cooldown = 0.18
 			_update_menu_text()
@@ -1193,7 +1228,15 @@ func _handle_vr_controls(delta: float) -> void:
 		if trigger_pressed and not trigger_was_pressed and (not vr_menu_pointer.visible or pointer_hovered_item >= 0):
 			if pointer_hovered_item >= 0:
 				selected_item = SHOP_ITEMS.find(vr_menu_card_items[pointer_hovered_item])
-			if name_editor_open:
+			if radio_open:
+				var artist: String = RADIO_ARTISTS[radio_selected_artist]
+				if radio_favourites.has(artist):
+					radio_favourites.erase(artist)
+				else:
+					radio_favourites.append(artist)
+				_save_radio_favourites()
+				_update_menu_text()
+			elif name_editor_open:
 				var key: String = NAME_KEYS[name_char_index]
 				if key == "SAVE":
 					player_name = name_draft.strip_edges()
@@ -1221,6 +1264,10 @@ func _handle_vr_controls(delta: float) -> void:
 				_update_menu_text()
 			elif creator_open:
 				creator_status = "AI service connection required"
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "ONE TOUCH RADIO":
+				radio_open = true
+				radio_selected_artist = 0
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "PLAYER PROFILE" or SHOP_ITEMS[selected_item] == "PROFILE":
 				menu_notice = "PLAYER: %s\nPLAYER ID: %s\nRATING: %d\nGOALS: %d\nChoose EDIT NAME to change your name." % [player_name, player_id, profile_rating, score]
