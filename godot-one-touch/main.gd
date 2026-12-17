@@ -1429,9 +1429,11 @@ func _update_avatar_attachment() -> void:
 	if avatar_shorts:
 		avatar_shorts.position = Vector3(0.0, head_height - 0.91, 0.0)
 	# VRFS-style controller legs: each hand controller is the foot tracker.
-	# One continuous sock runs from the hip to that boot; there are no knee
-	# joints, gait animation, or ankle reach clamps. The boot itself remains
-	# parented directly to the controller so high kicks and free placement work.
+	# Hip anchors follow the avatar's tracked head height and sit just below
+	# the shorts. No knee joints, gait animation, or ankle reach clamps.
+	# The boots remain parented directly to their controllers for free placement.
+	var left_hip := Vector3(-0.13, head_height - 1.0, 0.0)
+	var right_hip := Vector3(0.13, head_height - 1.0, 0.0)
 	if left_foot_visual and left_leg:
 		var left_ankle := avatar_root.to_local(left_foot_visual.global_position)
 		_update_leg_segment(left_leg, left_hip, left_ankle)
