@@ -76,7 +76,7 @@ var vr_menu_cards: Array[MeshInstance3D] = []
 var vr_menu_pointer: MeshInstance3D
 var vr_menu_pointer_beam: MeshInstance3D
 var pointer_hovered_item := -1
-var vr_menu_card_items := ["PLAY", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "ONE TOUCH RADIO", "MAP SELECT", "MULTIPLAYER"]
+var vr_menu_card_items := ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL"]
 var menu_open := false
 var selected_item := 0
 var menu_was_pressed := false
