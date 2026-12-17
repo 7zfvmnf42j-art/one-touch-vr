@@ -1920,9 +1920,9 @@ func _physics_process(delta: float) -> void:
 	# Do not let menu-selection presses kick the ball. A short cooldown also
 	# prevents one held trigger from applying a fresh impulse every physics frame.
 	if not menu_open:
-		if _kick_from_foot(left_foot_visual, previous_left, left_controller, left_kick_cooldown):
+		if _kick_from_foot(left_foot_visual, previous_left, left_controller, left_kick_cooldown, delta):
 			left_kick_cooldown = 0.22
-		if _kick_from_foot(right_foot_visual, previous_right, right_controller, right_kick_cooldown):
+		if _kick_from_foot(right_foot_visual, previous_right, right_controller, right_kick_cooldown, delta):
 			right_kick_cooldown = 0.22
 	if left_foot_visual:
 		previous_left = left_foot_visual.global_position
@@ -2005,17 +2005,33 @@ func _add_pitch_line(at: Vector3, size: Vector3) -> void:
 	mat.albedo_color = Color(0.88, 0.92, 0.82)
 	line.material_override = mat
 	add_child(line)
-func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRController3D, cooldown: float) -> bool:
-	if foot == null or previous == Vector3.ZERO or controller == null or cooldown > 0.0:
-		return false
-	# HALFTIME used a deliberate trigger-click plus the tracked boot's movement.
-	if not controller.is_button_pressed(&"trigger_click"):
+func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRController3D, cooldown: float, delta: float) -> bool:
+	if foot == null or controller == null or cooldown > 0.0 or delta <= 0.0:
 		return false
 	var current := foot.global_position
+	if previous == Vector3.ZERO:
+		return false
+	# Measure the tracked boot's actual world velocity rather than using a
+	# per-frame distance threshold, which changes with headset frame rate.
 	var movement := current - previous
-	if movement.length() > 0.012 and current.distance_to(ball.global_position) < 0.62:
-		# Original HALFTIME touch transfer: tracked boot displacement scaled by 4.2.
-		ball.apply_central_impulse(movement * 4.2)
-		return true
-	return false
+	var foot_velocity := movement / delta
+	var foot_speed := foot_velocity.length()
+	if foot_speed < 0.45:
+		return false
+	# Test the swept path as well as the current position so a fast boot cannot
+	# pass through the ball between physics ticks without registering contact.
+	var closest_point := Geometry3D.get_closest_point_to_segment(ball.global_position, previous, current)
+	var contact_distance := closest_point.distance_to(ball.global_position)
+	if contact_distance > 0.31:
+		return false
+	# The boot swing supplies the kick direction and power. Squeezing the
+	# trigger adds a deliberate power boost, but is no longer required to kick.
+	var power_multiplier := 1.0
+	if controller.is_button_pressed(&"trigger_click"):
+		power_multiplier = 1.3
+	var impulse_strength := clampf(foot_speed * ball.mass * 2.2 * power_multiplier, 0.8, 7.5)
+	var kick_direction := foot_velocity.normalized()
+	ball.sleeping = false
+	ball.apply_central_impulse(kick_direction * impulse_strength)
+	return true
 
