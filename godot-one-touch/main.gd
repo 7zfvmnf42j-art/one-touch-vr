@@ -1214,6 +1214,14 @@ func _save_radio_favourites() -> void:
 	config.set_value("radio", "favourites", radio_favourites)
 	config.save("user://player_profile.cfg")
 
+func _position_vr_menu_in_front_of_camera() -> void:
+	if vr_menu == null or xr_camera == null:
+		return
+	# The Quest camera pose can become valid after _ready(). Reposition the
+	# hub from the live headset transform so it never stays stranded at origin.
+	vr_menu.global_transform = xr_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.04, -1.55))
+	vr_menu.visible = true
+
 func _update_menu_text() -> void:
 	if menu_label == null:
 		return
@@ -1360,7 +1368,7 @@ func _handle_vr_controls(delta: float) -> void:
 			_update_menu_text()
 		menu_open = not menu_open
 		if menu_open:
-			vr_menu.global_transform = xr_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, -0.04, -1.75))
+			_position_vr_menu_in_front_of_camera()
 		vr_menu.visible = menu_open
 	menu_was_pressed = menu_pressed
 	_update_avatar_attachment()
@@ -1888,6 +1896,8 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	_update_fps_monitor(delta)
 	_handle_vr_controls(delta)
+	if menu_open:
+		_position_vr_menu_in_front_of_camera()
 	_update_legs_from_player_motion(delta)
 	if not menu_open:
 		_update_goalkeeper(delta)
