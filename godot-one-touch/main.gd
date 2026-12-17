@@ -1241,7 +1241,7 @@ func _update_menu_text() -> void:
 		var bundle_lines := ""
 		for i in range(BUNDLE_NAMES.size()):
 			bundle_lines += ("▶ " if i == selected_bundle else "   ") + BUNDLE_NAMES[i] + "  " + BUNDLE_PRICES[i] + "\n"
-		var bundle_colour := [Color(0.08, 0.24, 0.32), Color(0.12, 0.18, 0.48), Color(0.58, 0.045, 0.08), Color(0.55, 0.38, 0.08)][selected_bundle]
+		var bundle_colour: Color = [Color(0.08, 0.24, 0.32), Color(0.12, 0.18, 0.48), Color(0.58, 0.045, 0.08), Color(0.55, 0.38, 0.08)][selected_bundle]
 		if shop_preview_torso and shop_preview_torso.material_override is StandardMaterial3D:
 			(shop_preview_torso.material_override as StandardMaterial3D).albedo_color = bundle_colour
 		if shop_preview_head and shop_preview_head.material_override is StandardMaterial3D:
