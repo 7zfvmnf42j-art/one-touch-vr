@@ -330,10 +330,21 @@ func _poll_online_network(delta: float) -> void:
 			var message: Variant = JSON.parse_string(packet)
 			if message is Array and message.size() >= 5 and str(message[3]) == "broadcast":
 				var envelope: Variant = message[4]
-				if envelope is Dictionary and str(envelope.get("event", "")) == "player_state":
-					var remote_state: Variant = envelope.get("payload", {})
-					if remote_state is Dictionary:
-						_apply_remote_player_state(remote_state)
+				if envelope is Dictionary:
+					var event_name := str(envelope.get("event", ""))
+					var event_payload: Variant = envelope.get("payload", {})
+					if event_name == "player_state" and event_payload is Dictionary:
+						_apply_remote_player_state(event_payload)
+					elif event_name == "ball_kick" and online_room_host and event_payload is Dictionary:
+						# The host is authoritative for the shared ball. A remote player's
+						# kick is sent as an impulse event instead of being overwritten by
+						# the next host state snapshot.
+						var impulse_data: Variant = event_payload.get("impulse", [])
+						if impulse_data is Array and impulse_data.size() == 3 and ball:
+							var remote_impulse := Vector3(float(impulse_data[0]), float(impulse_data[1]), float(impulse_data[2]))
+						if remote_impulse.length() > 0.01:
+							ball.sleeping = false
+							ball.apply_central_impulse(remote_impulse.limit_length(7.5))
 	elif state == WebSocketPeer.STATE_CLOSED:
 		online_ws_joined = false
 		online_status = "ROOM CONNECTION CLOSED"
@@ -2075,6 +2086,15 @@ func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRCont
 	var impulse_strength := clampf(foot_speed * ball.mass * 2.2 * power_multiplier, 0.8, 7.5)
 	var kick_direction := foot_velocity.normalized()
 	ball.sleeping = false
-	ball.apply_central_impulse(kick_direction * impulse_strength)
+	var kick_impulse := kick_direction * impulse_strength
+	ball.apply_central_impulse(kick_impulse)
+	# Clients predict their own kick locally, then tell the room host to apply
+	# the same bounded impulse to the authoritative shared ball.
+	if not online_room_id.is_empty() and online_ws_joined and not online_room_host:
+		var kick_payload := {
+			"player_id": player_id,
+			"impulse": [kick_impulse.x, kick_impulse.y, kick_impulse.z]
+		}
+		online_ws.send_text(JSON.stringify(["1", "3", online_topic, "broadcast", {"event": "ball_kick", "payload": kick_payload}]))
 	return true
 
