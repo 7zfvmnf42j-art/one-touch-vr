@@ -329,13 +329,17 @@ func _send_online_state() -> void:
 		return
 	var p := xr_origin.global_position
 	var payload := {"player_id": player_id, "position": [p.x, p.y, p.z], "yaw": xr_origin.rotation.y}
-	# Replicate the controller-driven boots in player-local coordinates so
-	# remote players see the same foot placement as the local player.
+	# Replicate both tracked boot position and rotation in player-local space.
+	# This keeps high kicks, wide reaches and toe direction consistent online.
 	if left_foot_visual and right_foot_visual:
 		var left_local := xr_origin.to_local(left_foot_visual.global_position)
 		var right_local := xr_origin.to_local(right_foot_visual.global_position)
+		var left_rotation := Quaternion(xr_origin.global_basis.inverse() * left_foot_visual.global_basis)
+		var right_rotation := Quaternion(xr_origin.global_basis.inverse() * right_foot_visual.global_basis)
 		payload["left_foot"] = [left_local.x, left_local.y, left_local.z]
 		payload["right_foot"] = [right_local.x, right_local.y, right_local.z]
+		payload["left_foot_rotation"] = [left_rotation.x, left_rotation.y, left_rotation.z, left_rotation.w]
+		payload["right_foot_rotation"] = [right_rotation.x, right_rotation.y, right_rotation.z, right_rotation.w]
 	if online_room_host:
 		payload["ball_position"] = [ball.global_position.x, ball.global_position.y, ball.global_position.z]
 		payload["ball_velocity"] = [ball.linear_velocity.x, ball.linear_velocity.y, ball.linear_velocity.z]
@@ -369,8 +373,23 @@ func _apply_remote_player_state(state: Dictionary) -> void:
 		head_mat.albedo_color = Color(0.68, 0.49, 0.36)
 		head.material_override = head_mat
 		remote.add_child(head)
-		# Remote boots are driven by the exact controller-foot positions
-		# broadcast by the owning player, rather than an unrelated gait.
+		# Remote sock segments connect the player's hips directly to the
+		# replicated tracked boots. There are no knee joints or gait overrides.
+		for leg_data in [["LeftRemoteSock", -0.13], ["RightRemoteSock", 0.13]]:
+			var sock := MeshInstance3D.new()
+			sock.name = str(leg_data[0])
+			var sock_mesh := CapsuleMesh.new()
+			sock_mesh.radius = 0.075
+			sock_mesh.height = 0.62
+			sock.mesh = sock_mesh
+			sock.position = Vector3(float(leg_data[1]), 0.34, 0.0)
+			var sock_material := StandardMaterial3D.new()
+			sock_material.albedo_color = Color(0.92, 0.93, 0.90)
+			sock_material.roughness = 0.82
+			sock.material_override = sock_material
+			remote.add_child(sock)
+		# Boot blocks are oriented by the remote controller pose, including
+		# the direction of the toe during passes, shots and high kicks.
 		for foot_name in ["LeftRemoteBoot", "RightRemoteBoot"]:
 			var boot := MeshInstance3D.new()
 			var boot_mesh := BoxMesh.new()
@@ -390,15 +409,33 @@ func _apply_remote_player_state(state: Dictionary) -> void:
 	var left_pos: Array = state.get("left_foot", [])
 	var right_pos: Array = state.get("right_foot", [])
 	if left_pos.size() == 3:
+		var left_target := Vector3(float(left_pos[0]), float(left_pos[1]), float(left_pos[2]))
 		var left_boot := remote_player.get_node_or_null("LeftRemoteBoot") as MeshInstance3D
 		if left_boot:
-			var left_target := Vector3(float(left_pos[0]), float(left_pos[1]), float(left_pos[2]))
 			left_boot.position = left_boot.position.lerp(left_target, 0.55)
+		var left_sock := remote_player.get_node_or_null("LeftRemoteSock") as MeshInstance3D
+		if left_sock:
+			_update_remote_leg_segment(left_sock, Vector3(-0.13, 0.66, 0.0), left_target + Vector3(0.0, 0.035, 0.0))
+	var left_rotation_data: Array = state.get("left_foot_rotation", [])
+	if left_rotation_data.size() == 4:
+		var left_rotation_boot := remote_player.get_node_or_null("LeftRemoteBoot") as MeshInstance3D
+		if left_rotation_boot:
+			var left_rotation_target := Quaternion(float(left_rotation_data[0]), float(left_rotation_data[1]), float(left_rotation_data[2]), float(left_rotation_data[3]))
+			left_rotation_boot.quaternion = left_rotation_boot.quaternion.slerp(left_rotation_target, 0.55)
 	if right_pos.size() == 3:
+		var right_target := Vector3(float(right_pos[0]), float(right_pos[1]), float(right_pos[2]))
 		var right_boot := remote_player.get_node_or_null("RightRemoteBoot") as MeshInstance3D
 		if right_boot:
-			var right_target := Vector3(float(right_pos[0]), float(right_pos[1]), float(right_pos[2]))
 			right_boot.position = right_boot.position.lerp(right_target, 0.55)
+		var right_sock := remote_player.get_node_or_null("RightRemoteSock") as MeshInstance3D
+		if right_sock:
+			_update_remote_leg_segment(right_sock, Vector3(0.13, 0.66, 0.0), right_target + Vector3(0.0, 0.035, 0.0))
+	var right_rotation_data: Array = state.get("right_foot_rotation", [])
+	if right_rotation_data.size() == 4:
+		var right_rotation_boot := remote_player.get_node_or_null("RightRemoteBoot") as MeshInstance3D
+		if right_rotation_boot:
+			var right_rotation_target := Quaternion(float(right_rotation_data[0]), float(right_rotation_data[1]), float(right_rotation_data[2]), float(right_rotation_data[3]))
+			right_rotation_boot.quaternion = right_rotation_boot.quaternion.slerp(right_rotation_target, 0.55)
 	if not online_room_host and ball and state.get("ball_position", []) is Array:
 		var bp: Array = state.get("ball_position", [])
 		var bv: Array = state.get("ball_velocity", [])
@@ -407,6 +444,17 @@ func _apply_remote_player_state(state: Dictionary) -> void:
 		if bv.size() == 3:
 			ball.linear_velocity = Vector3(float(bv[0]), float(bv[1]), float(bv[2]))
 
+
+func _update_remote_leg_segment(leg: MeshInstance3D, hip: Vector3, ankle: Vector3) -> void:
+	if leg == null:
+		return
+	var direction := ankle - hip
+	var length := maxf(direction.length(), 0.16)
+	var capsule := leg.mesh as CapsuleMesh
+	if capsule:
+		capsule.height = length + capsule.radius * 2.0
+	leg.position = (hip + ankle) * 0.5
+	leg.quaternion = Quaternion(Vector3.UP, direction.normalized())
 
 func _setup_xr() -> void:
 	var xr := XRServer.find_interface("OpenXR")
@@ -690,8 +738,8 @@ func _make_controller(parent: Node3D, node_name: String, hand: StringName, tint:
 	# Using "default_pose" leaves the controller without the expected pose data.
 	controller.pose = &"default"
 	parent.add_child(controller)
-	# Controllers are tracking inputs only. The visible boots are placed on the
-	# avatar's clamped virtual feet, never on the hand-tracked controller nodes.
+	# Controllers are tracking inputs only; the matching virtual boot is parented
+	# to this tracked pose so each hand directly controls one foot.
 	return controller
 
 func _build_avatar() -> void:
@@ -878,6 +926,18 @@ func _build_halftime_boot(controller: XRController3D) -> MeshInstance3D:
 	upper.position = Vector3(0.0, 0.0, -0.035)
 	upper.material_override = _make_boot_material(Color(0.035, 0.045, 0.06))
 	boot_root.add_child(upper)
+	var toe := MeshInstance3D.new()
+	var toe_mesh := SphereMesh.new()
+	toe_mesh.radius = 0.09
+	toe_mesh.height = 0.12
+	toe.mesh = toe_mesh
+	toe.scale = Vector3(1.0, 0.72, 0.86)
+	toe.position = Vector3(0.0, -0.005, -0.145)
+	toe.material_override = _make_boot_material(Color(0.045, 0.055, 0.075))
+	boot_root.add_child(toe)
+	for lace_index in range(3):
+		var lace := _box_visual_node(Vector3(0.075, 0.008, 0.014), Vector3(0.0, 0.055, -0.095 + float(lace_index) * 0.045), Color(0.82, 0.85, 0.88))
+		boot_root.add_child(lace)
 	var sole := MeshInstance3D.new()
 	var sole_mesh := BoxMesh.new()
 	sole_mesh.size = Vector3(0.19, 0.035, 0.31)
@@ -953,7 +1013,7 @@ func _build_physical_menu_cards() -> void:
 		vr_menu.add_child(card)
 		var text_label := Label3D.new()
 		text_label.text = vr_menu_card_items[i]
-		text_label.font_size = 36
+		text_label.font_size = 31
 		text_label.pixel_size = 0.00165
 		text_label.position = Vector3(-0.68, -0.105, -0.036)
 		text_label.modulate = Color(0.96, 0.98, 1.0)
@@ -1028,13 +1088,12 @@ func _update_vr_menu_pointer() -> void:
 	for i in range(card_positions.size()):
 		var p: Vector3 = card_positions[i]
 		var over := panel_hit and absf(hit.x - p.x) <= 0.74 and absf(hit.y - p.y) <= 0.24
-		var mat := vr_menu_cards[i].material_override as StandardMaterial3D
-		mat.albedo_color = Color(0.04, 0.48, 0.72) if over else Color(0.055, 0.13, 0.22)
 		if over:
 			pointer_hovered_item = i
 			selected_item = SHOP_ITEMS.find(vr_menu_card_items[i])
 			if selected_item < 0:
 				selected_item = 0
+	_refresh_menu_cards()
 
 func _build_locker_display() -> void:
 	# Compact 3D changing-room dressing around the floating menu.
@@ -1197,7 +1256,32 @@ func _update_menu_text() -> void:
 	menu_label.font_size = 22
 	menu_label.pixel_size = 0.0015
 	menu_label.position = Vector3(-1.43, 0.91, -0.11)
-	menu_label.text = "WELCOME BACK, %s     %d OVR\n%s  •  %s" % [player_name.to_upper(), profile_rating, player_id, active_map]
+	var current_section := current_item
+	if current_item in ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots"]:
+		current_section = "LOCKER / SHOP"
+	elif current_item.begins_with("GRAPHICS:") or current_item.begins_with("TURN COMFORT:") or current_item.begins_with("AUDIO:"):
+		current_section = "SETTINGS"
+	elif current_item.begins_with("MAP:"):
+		current_section = "MAP SELECT"
+	menu_label.text = "WELCOME BACK, %s     %d OVR\n%s  •  %s\nSELECTED: %s\nLEFT STICK: BROWSE   •   RIGHT TRIGGER: SELECT" % [player_name.to_upper(), profile_rating, player_id, active_map, current_section]
+	_refresh_menu_cards()
+
+func _refresh_menu_cards() -> void:
+	if vr_menu_cards.is_empty():
+		return
+	var active_card := -1
+	if selected_item >= 0 and selected_item < SHOP_ITEMS.size():
+		active_card = vr_menu_card_items.find(SHOP_ITEMS[selected_item])
+	for i in range(vr_menu_cards.size()):
+		var card := vr_menu_cards[i]
+		var material := card.material_override as StandardMaterial3D
+		if material == null:
+			continue
+		var is_active := i == active_card
+		var is_hovered := i == pointer_hovered_item
+		material.albedo_color = Color(0.035, 0.42, 0.68) if is_hovered else (Color(0.025, 0.30, 0.48) if is_active else Color(0.055, 0.13, 0.22))
+		material.emission_enabled = is_active or is_hovered
+		material.emission = Color(0.02, 0.18, 0.30) if is_active or is_hovered else Color.BLACK
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
