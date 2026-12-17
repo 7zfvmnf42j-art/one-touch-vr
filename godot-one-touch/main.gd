@@ -5,7 +5,7 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
+const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -71,12 +71,16 @@ var right_knee_joint: MeshInstance3D
 var left_foot_visual: MeshInstance3D
 var right_foot_visual: MeshInstance3D
 var vr_menu: Node3D
+var loading_screen: Node3D
+var loading_title: Label3D
+var loading_detail: Label3D
+var loading_progress: MeshInstance3D
 var menu_label: Label3D
 var vr_menu_cards: Array[MeshInstance3D] = []
 var vr_menu_pointer: MeshInstance3D
 var vr_menu_pointer_beam: MeshInstance3D
 var pointer_hovered_item := -1
-var vr_menu_card_items := ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL"]
+var vr_menu_card_items := ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "CAMERA"]
 var multiplayer_open := false
 var multiplayer_selected := 0
 const MULTIPLAYER_MENU_ITEMS := ["CREATE ROOM", "JOIN ROOM", "BACK"]
@@ -140,8 +144,12 @@ func _ready() -> void:
 	_setup_xr()
 	_load_player_profile()
 	_load_radio_favourites()
-	_build_stadium()
 	_build_player_rig()
+	_build_loading_screen()
+	_set_loading_screen(true, "ONE TOUCH VR", "Preparing the stadium...")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	_build_stadium()
 	_build_ball()
 	_build_goalkeeper()
 	_build_opponent_player()
@@ -150,6 +158,7 @@ func _ready() -> void:
 	_build_vr_menu()
 	_apply_graphics_preset()
 	_start_online_services()
+	_set_loading_screen(false)
 	# Force the avatar, starting kit and menu into their initial spawned state.
 	if avatar_root:
 		avatar_root.visible = true
@@ -883,7 +892,7 @@ func _build_vr_menu() -> void:
 	_build_vr_lobby_environment()
 	var panel := MeshInstance3D.new()
 	var panel_mesh := BoxMesh.new()
-	panel_mesh.size = Vector3(3.25, 3.55, 0.05)
+	panel_mesh.size = Vector3(3.25, 4.0, 0.05)
 	panel.mesh = panel_mesh
 	var panel_mat := StandardMaterial3D.new()
 	panel_mat.albedo_color = Color(0.012, 0.025, 0.045, 0.98)
@@ -892,7 +901,7 @@ func _build_vr_menu() -> void:
 	panel.material_override = panel_mat
 	vr_menu.add_child(panel)
 	for edge in [-1.0, 1.0]:
-		var trim := _box_visual_node(Vector3(0.025, 3.35, 0.018), Vector3(edge * 1.59, 0.0, -0.045), Color(0.035, 0.42, 0.82))
+		var trim := _box_visual_node(Vector3(0.025, 3.8, 0.018), Vector3(edge * 1.59, 0.0, -0.045), Color(0.035, 0.42, 0.82))
 		vr_menu.add_child(trim)
 	var header_line := _box_visual_node(Vector3(3.05, 0.018, 0.02), Vector3(0.0, 1.12, -0.055), Color(0.035, 0.42, 0.82))
 	vr_menu.add_child(header_line)
@@ -939,39 +948,106 @@ func _build_vr_menu() -> void:
 
 
 func _build_halftime_boot(controller: XRController3D) -> MeshInstance3D:
-	# Ported from HALFTIME's GodotProject/scripts/main.gd.
-	# Boot follows its controller directly, including full movement and rotation.
+	# A controller-tracked boot with a rounded upper, shaped toe, heel,
+	# visible laces and lightweight studs. The whole boot follows its controller.
 	var boot_root := Node3D.new()
 	boot_root.name = "TrackedVirtualBoot"
 	boot_root.position = Vector3(0.0, -0.72, -0.12)
 	controller.add_child(boot_root)
+	var boot_material := _make_boot_material(Color(0.035, 0.045, 0.06))
 	var upper := MeshInstance3D.new()
-	var upper_mesh := BoxMesh.new()
-	upper_mesh.size = Vector3(0.18, 0.105, 0.30)
+	var upper_mesh := CapsuleMesh.new()
+	upper_mesh.radius = 0.078
+	upper_mesh.height = 0.30
 	upper.mesh = upper_mesh
-	upper.position = Vector3(0.0, 0.0, -0.035)
-	upper.material_override = _make_boot_material(Color(0.035, 0.045, 0.06))
+	upper.rotation_degrees.x = 90.0
+	upper.position = Vector3(0.0, 0.005, -0.035)
+	upper.material_override = boot_material
 	boot_root.add_child(upper)
 	var toe := MeshInstance3D.new()
 	var toe_mesh := SphereMesh.new()
-	toe_mesh.radius = 0.09
+	toe_mesh.radius = 0.083
 	toe_mesh.height = 0.12
 	toe.mesh = toe_mesh
-	toe.scale = Vector3(1.0, 0.72, 0.86)
+	toe.scale = Vector3(1.0, 0.72, 1.15)
 	toe.position = Vector3(0.0, -0.005, -0.145)
-	toe.material_override = _make_boot_material(Color(0.045, 0.055, 0.075))
+	toe.material_override = boot_material
 	boot_root.add_child(toe)
-	for lace_index in range(3):
-		var lace := _box_visual_node(Vector3(0.075, 0.008, 0.014), Vector3(0.0, 0.055, -0.095 + float(lace_index) * 0.045), Color(0.82, 0.85, 0.88))
+	var heel := MeshInstance3D.new()
+	var heel_mesh := SphereMesh.new()
+	heel_mesh.radius = 0.067
+	heel_mesh.height = 0.12
+	heel.mesh = heel_mesh
+	heel.scale = Vector3(1.0, 0.85, 0.9)
+	heel.position = Vector3(0.0, 0.0, 0.095)
+	heel.material_override = boot_material
+	boot_root.add_child(heel)
+	for lace_index in range(4):
+		var lace := _box_visual_node(Vector3(0.075, 0.008, 0.012), Vector3(0.0, 0.067, -0.105 + float(lace_index) * 0.04), Color(0.82, 0.85, 0.88))
 		boot_root.add_child(lace)
 	var sole := MeshInstance3D.new()
 	var sole_mesh := BoxMesh.new()
-	sole_mesh.size = Vector3(0.19, 0.035, 0.31)
+	sole_mesh.size = Vector3(0.18, 0.035, 0.31)
 	sole.mesh = sole_mesh
 	sole.position = Vector3(0.0, -0.065, -0.035)
-	sole.material_override = _make_boot_material(Color(0.82, 0.84, 0.86))
+	sole.material_override = _make_boot_material(Color(0.10, 0.11, 0.13))
 	boot_root.add_child(sole)
+	for stud_index in range(5):
+		var stud := MeshInstance3D.new()
+		var stud_mesh := CylinderMesh.new()
+		stud_mesh.top_radius = 0.009
+		stud_mesh.bottom_radius = 0.014
+		stud_mesh.height = 0.025
+		stud_mesh.radial_segments = 8
+		stud.mesh = stud_mesh
+		stud.position = Vector3(0.0 if stud_index % 2 == 0 else 0.045, -0.091, -0.13 + float(stud_index) * 0.052)
+		stud.material_override = _make_boot_material(Color(0.035, 0.04, 0.05))
+		boot_root.add_child(stud)
 	return upper
+
+func _build_loading_screen() -> void:
+	if xr_camera == null:
+		return
+	loading_screen = Node3D.new()
+	loading_screen.name = "OneTouchLoadingScreen"
+	loading_screen.position = Vector3(0.0, 0.0, -1.35)
+	xr_camera.add_child(loading_screen)
+	var panel := _box_visual_node(Vector3(2.5, 1.35, 0.045), Vector3.ZERO, Color(0.008, 0.018, 0.035))
+	loading_screen.add_child(panel)
+	var accent := _box_visual_node(Vector3(2.35, 0.025, 0.02), Vector3(0.0, 0.57, -0.035), Color(0.035, 0.48, 0.88))
+	loading_screen.add_child(accent)
+	loading_title = Label3D.new()
+	loading_title.text = "ONE TOUCH VR"
+	loading_title.font_size = 42
+	loading_title.pixel_size = 0.0017
+	loading_title.position = Vector3(-1.08, 0.20, -0.045)
+	loading_title.modulate = Color(0.96, 0.98, 1.0)
+	loading_title.shaded = false
+	loading_screen.add_child(loading_title)
+	loading_detail = Label3D.new()
+	loading_detail.text = "Preparing the stadium..."
+	loading_detail.font_size = 22
+	loading_detail.pixel_size = 0.0015
+	loading_detail.position = Vector3(-1.08, -0.16, -0.045)
+	loading_detail.modulate = Color(0.58, 0.76, 0.9)
+	loading_detail.shaded = false
+	loading_screen.add_child(loading_detail)
+	var track := _box_visual_node(Vector3(1.65, 0.055, 0.025), Vector3(0.0, -0.48, -0.04), Color(0.07, 0.12, 0.18))
+	loading_screen.add_child(track)
+	loading_progress = _box_visual_node(Vector3(1.48, 0.035, 0.012), Vector3(-0.085, -0.48, -0.058), Color(0.04, 0.52, 0.95))
+	loading_screen.add_child(loading_progress)
+	loading_screen.visible = false
+
+func _set_loading_screen(is_visible: bool, title: String = "LOADING", detail: String = "Please wait...") -> void:
+	if loading_screen == null:
+		return
+	loading_screen.visible = is_visible
+	if loading_title:
+		loading_title.text = title
+	if loading_detail:
+		loading_detail.text = detail
+	if loading_progress:
+		loading_progress.visible = is_visible
 
 func _make_boot_material(tint: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -986,7 +1062,7 @@ func _capture_photo() -> void:
 	# Quest Gallery export requires a native Android MediaStore bridge.
 	var was_visible := vr_menu.visible
 	vr_menu.visible = false
-	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
 	var photo := get_viewport().get_texture().get_image()
 	var folder := "user://photos"
 	var dir_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
@@ -997,6 +1073,9 @@ func _capture_photo() -> void:
 		var path := folder + "/OneTouch_" + stamp + ".png"
 		var save_error := photo.save_png(path)
 		creator_status = "PHOTO SAVED: " + path if save_error == OK else "PHOTO SAVE FAILED"
+		menu_notice = "PHOTO SAVED INSIDE ONE TOUCH VR\n" + path
+	else:
+		menu_notice = "PHOTO SAVE FAILED. Please try again."
 	vr_menu.visible = was_visible
 	menu_open = was_visible
 	_update_menu_text()
@@ -1021,15 +1100,16 @@ func _build_vr_lobby_environment() -> void:
 func _build_physical_menu_cards() -> void:
 	# Eight large, physical menu tiles arranged as a two-row VR control deck.
 	var card_positions := [
-		Vector3(-0.82, 0.28, -0.075), Vector3(0.82, 0.28, -0.075),
-		Vector3(-0.82, -0.32, -0.075), Vector3(0.82, -0.32, -0.075),
-		Vector3(-0.82, -0.92, -0.075), Vector3(0.82, -0.92, -0.075),
-		Vector3(-0.82, -1.52, -0.075), Vector3(0.82, -1.52, -0.075)
+		Vector3(-0.82, 0.48, -0.075), Vector3(0.82, 0.48, -0.075),
+		Vector3(-0.82, -0.08, -0.075), Vector3(0.82, -0.08, -0.075),
+		Vector3(-0.82, -0.64, -0.075), Vector3(0.82, -0.64, -0.075),
+		Vector3(-0.82, -1.20, -0.075), Vector3(0.82, -1.20, -0.075),
+		Vector3(-0.82, -1.76, -0.075), Vector3(0.82, -1.76, -0.075)
 	]
 	for i in range(vr_menu_card_items.size()):
 		var card := MeshInstance3D.new()
 		var card_mesh := BoxMesh.new()
-		card_mesh.size = Vector3(1.48, 0.48, 0.055)
+		card_mesh.size = Vector3(1.48, 0.43, 0.055)
 		card.mesh = card_mesh
 		card.position = card_positions[i]
 		var mat := StandardMaterial3D.new()
@@ -1095,7 +1175,7 @@ func _update_vr_menu_pointer() -> void:
 		vr_menu_pointer_beam.visible = false
 		return
 	var hit := local_origin + local_direction * distance
-	var panel_hit := hit.x >= -1.62 and hit.x <= 1.62 and hit.y >= -1.78 and hit.y <= 1.72
+	var panel_hit := hit.x >= -1.62 and hit.x <= 1.62 and hit.y >= -1.98 and hit.y <= 1.92
 	vr_menu_pointer.position = Vector3(hit.x, hit.y, -0.125)
 	vr_menu_pointer.visible = panel_hit
 	vr_menu_pointer_beam.visible = panel_hit
@@ -1106,14 +1186,15 @@ func _update_vr_menu_pointer() -> void:
 		vr_menu_pointer_beam.basis = Basis(Quaternion(Vector3.UP, beam_vector.normalized()))
 		vr_menu_pointer_beam.scale = Vector3.ONE * Vector3(1.0, beam_length, 1.0)
 	var card_positions := [
-		Vector3(-0.82, 0.28, 0), Vector3(0.82, 0.28, 0),
-		Vector3(-0.82, -0.32, 0), Vector3(0.82, -0.32, 0),
-		Vector3(-0.82, -0.92, 0), Vector3(0.82, -0.92, 0),
-		Vector3(-0.82, -1.52, 0), Vector3(0.82, -1.52, 0)
+		Vector3(-0.82, 0.48, 0), Vector3(0.82, 0.48, 0),
+		Vector3(-0.82, -0.08, 0), Vector3(0.82, -0.08, 0),
+		Vector3(-0.82, -0.64, 0), Vector3(0.82, -0.64, 0),
+		Vector3(-0.82, -1.20, 0), Vector3(0.82, -1.20, 0),
+		Vector3(-0.82, -1.76, 0), Vector3(0.82, -1.76, 0)
 	]
 	for i in range(card_positions.size()):
 		var p: Vector3 = card_positions[i]
-		var over := panel_hit and absf(hit.x - p.x) <= 0.74 and absf(hit.y - p.y) <= 0.24
+		var over := panel_hit and absf(hit.x - p.x) <= 0.74 and absf(hit.y - p.y) <= 0.21
 		if over and vr_menu_cards[i].visible:
 			pointer_hovered_item = i
 			if multiplayer_open:
@@ -1174,6 +1255,9 @@ func _apply_graphics_preset() -> void:
 		if particles:
 			particles.amount = 55 if performance else 180
 func _apply_map_selection(map_name: String) -> void:
+	_set_loading_screen(true, "CHANGING STADIUM", "Loading " + map_name + "...")
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
 	active_map = map_name
 	if pitch_surface and pitch_surface.material_override is StandardMaterial3D:
 		var pitch_mat := pitch_surface.material_override as StandardMaterial3D
@@ -1227,6 +1311,7 @@ func _apply_map_selection(map_name: String) -> void:
 			map_decorations.add_child(mini_bar)
 	menu_notice = "MAP SELECTED: " + active_map + "\nThe selected pitch theme is now active."
 	_update_menu_text()
+	_set_loading_screen(false)
 
 func _load_radio_favourites() -> void:
 	var config := ConfigFile.new()
@@ -1376,7 +1461,7 @@ func _box_visual_node(size: Vector3, at: Vector3, tint: Color) -> MeshInstance3D
 
 func _apply_selected_item() -> void:
 	var item_name: String = SHOP_ITEMS[selected_item]
-	if item_name in ["PLAYER PROFILE", "HOW TO PLAY", "TAKE PHOTO", "START TRAINING", "PLAY TRAINING", "MULTIPLAYER", "CC BADGES", "VERIFIED BADGE"]:
+	if item_name in ["PLAYER PROFILE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "START TRAINING", "PLAY TRAINING", "MULTIPLAYER", "CC BADGES", "VERIFIED BADGE"]:
 		return
 	equipped_item = selected_item
 	var kit_colors := {
@@ -1471,7 +1556,7 @@ func _handle_vr_controls(delta: float) -> void:
 			if multiplayer_open:
 				var chosen_multiplayer_item = str(MULTIPLAYER_MENU_ITEMS[multiplayer_selected])
 				multiplayer_open = false
-				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL"]
+				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "CAMERA"]
 				for i in range(vr_menu_cards.size()):
 					(vr_menu_cards[i].get_child(0) as Label3D).text = vr_menu_card_items[i]
 					vr_menu_cards[i].visible = true
@@ -1565,7 +1650,7 @@ func _handle_vr_controls(delta: float) -> void:
 			elif SHOP_ITEMS[selected_item] == "MULTIPLAYER":
 				multiplayer_open = true
 				multiplayer_selected = 0
-				vr_menu_card_items = ["CREATE ROOM", "JOIN ROOM", "BACK", "", "", "", "", ""]
+				vr_menu_card_items = ["CREATE ROOM", "JOIN ROOM", "BACK", "", "", "", "", "", "", ""]
 				for i in range(vr_menu_cards.size()):
 					var card_label := vr_menu_cards[i].get_child(0) as Label3D
 					card_label.text = vr_menu_card_items[i]
@@ -1580,7 +1665,7 @@ func _handle_vr_controls(delta: float) -> void:
 			elif SHOP_ITEMS[selected_item] == "HOW TO PLAY":
 				tutorial_step = 0
 				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "TAKE PHOTO":
+			elif SHOP_ITEMS[selected_item] == "TAKE PHOTO" or SHOP_ITEMS[selected_item] == "CAMERA":
 				_capture_photo()
 			elif SHOP_ITEMS[selected_item] == "PLAY":
 				menu_open = false
