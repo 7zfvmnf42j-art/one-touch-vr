@@ -677,10 +677,14 @@ func _build_avatar() -> void:
 	right_knee_joint = _sphere_visual(Vector3(0.13, 0.30, 0.0), 0.095, Color(0.055, 0.065, 0.09))
 	for leg_part in [left_thigh, right_thigh, left_leg, right_leg, left_knee_joint, right_knee_joint]:
 		avatar_root.add_child(leg_part)
-		# One Touch uses controller-driven boots as the player's feet.
-		# Hide the old IK-style leg mesh and knee joints so they cannot
-		# clamp, animate independently, or appear as duplicate feet.
-		leg_part.visible = false
+	# Keep one continuous sock/leg per side. The knee joints and duplicate
+	# thigh pieces stay hidden; the visible leg stretches directly to its boot.
+	left_thigh.visible = false
+	right_thigh.visible = false
+	left_knee_joint.visible = false
+	right_knee_joint.visible = false
+	left_leg.visible = true
+	right_leg.visible = true
 	avatar_left_sleeve = _capsule_visual(Vector3(-0.30, 0.95, 0.0), Vector3(0.19, 0.43, 0.19), Color(0.035, 0.20, 0.78))
 	avatar_left_sleeve.rotation.z = -0.28
 	avatar_root.add_child(avatar_left_sleeve)
@@ -1424,12 +1428,24 @@ func _update_avatar_attachment() -> void:
 		avatar_torso.position = Vector3(0.0, head_height - 0.62, 0.0)
 	if avatar_shorts:
 		avatar_shorts.position = Vector3(0.0, head_height - 0.91, 0.0)
-	# The controller-parented boot meshes are the visible feet. Do not run
-	# an IK chain here: it previously clamped the avatar ankles and drew knees,
-	# making the boots look detached from the tracked controller movement.
-	for leg_part in [left_thigh, right_thigh, left_leg, right_leg, left_knee_joint, right_knee_joint]:
-		if leg_part:
-			leg_part.visible = false
+	# VRFS-style controller legs: each hand controller is the foot tracker.
+	# One continuous sock runs from the hip to that boot; there are no knee
+	# joints, gait animation, or ankle reach clamps. The boot itself remains
+	# parented directly to the controller so high kicks and free placement work.
+	if left_foot_visual and left_leg:
+		var left_ankle := avatar_root.to_local(left_foot_visual.global_position)
+		_update_leg_segment(left_leg, left_hip, left_ankle)
+	if right_foot_visual and right_leg:
+		var right_ankle := avatar_root.to_local(right_foot_visual.global_position)
+		_update_leg_segment(right_leg, right_hip, right_ankle)
+	if left_thigh:
+		left_thigh.visible = false
+	if right_thigh:
+		right_thigh.visible = false
+	if left_knee_joint:
+		left_knee_joint.visible = false
+	if right_knee_joint:
+		right_knee_joint.visible = false
 	# In this control scheme the real controller arms drive the virtual legs.
 	# Hide the avatar's rendered arms so they do not appear as duplicate limbs.
 	if avatar_left_sleeve:
