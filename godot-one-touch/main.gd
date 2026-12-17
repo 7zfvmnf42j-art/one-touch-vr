@@ -1103,11 +1103,14 @@ func _update_vr_menu_pointer() -> void:
 	for i in range(card_positions.size()):
 		var p: Vector3 = card_positions[i]
 		var over := panel_hit and absf(hit.x - p.x) <= 0.74 and absf(hit.y - p.y) <= 0.24
-		if over:
+		if over and vr_menu_cards[i].visible:
 			pointer_hovered_item = i
-			selected_item = SHOP_ITEMS.find(vr_menu_card_items[i])
-			if selected_item < 0:
-				selected_item = 0
+			if multiplayer_open:
+				multiplayer_selected = i
+			else:
+				selected_item = SHOP_ITEMS.find(vr_menu_card_items[i])
+				if selected_item < 0:
+					selected_item = 0
 	_refresh_menu_cards()
 
 func _build_locker_display() -> void:
@@ -1274,6 +1277,7 @@ func _update_menu_text() -> void:
 		menu_label.position = Vector3(-1.46, 0.94, -0.105)
 		menu_label.font_size = 29
 		menu_label.text = "ONE TOUCH  |  MULTIPLAYER\n\nPLAY WITH YOUR FRIENDS\n\n%s\nONLINE: %s\n\nCreate a room first. Your friend selects JOIN ROOM to enter the waiting room.\n\nLEFT STICK: choose  •  TRIGGER: select" % [multiplayer_lines, online_status]
+		_refresh_menu_cards()
 		return
 	if name_editor_open:
 		var key_list := ""
