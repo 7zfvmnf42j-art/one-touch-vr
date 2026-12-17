@@ -1251,7 +1251,7 @@ func _update_menu_text() -> void:
 		menu_label.position = Vector3(-1.46, 0.94, -0.105)
 		menu_label.font_size = 27
 		menu_label.pixel_size = 0.00155
-		menu_label.text = "ONE TOUCH  |  BUNDLE STORE\\n\\n%s\\n\\n%s\\n\\nCONTENTS\\n%s\\n\\nLEFT STICK: browse bundles\\nRIGHT TRIGGER: view checkout\\n\\nSTORE CHECKOUT: NOT CONNECTED" % [bundle_lines, BUNDLE_NAMES[selected_bundle] + "  " + BUNDLE_PRICES[selected_bundle], BUNDLE_CONTENTS[selected_bundle]]
+		menu_label.text = "ONE TOUCH  |  BUNDLE STORE\n\n%s\n\n%s\n\nCONTENTS\n%s\n\nLEFT STICK: browse bundles\nRIGHT TRIGGER: view checkout\n\nSTORE CHECKOUT: NOT CONNECTED" % [bundle_lines, BUNDLE_NAMES[selected_bundle] + "  " + BUNDLE_PRICES[selected_bundle], BUNDLE_CONTENTS[selected_bundle]]
 		return
 	if radio_open:
 		var artist_lines := ""
@@ -1326,7 +1326,7 @@ func _build_shop_preview() -> void:
 	vr_menu.add_child(preview)
 	shop_preview_torso = _capsule_visual(Vector3(0, 0.05, 0), Vector3(0.38, 0.68, 0.38), Color(0.08, 0.22, 0.78))
 	preview.add_child(shop_preview_torso)
-	 shop_preview_head = _sphere_visual(Vector3(0, 0.48, 0), 0.14, Color(0.72, 0.52, 0.38))
+	shop_preview_head = _sphere_visual(Vector3(0, 0.48, 0), 0.14, Color(0.72, 0.52, 0.38))
 	preview.add_child(shop_preview_head)
 	shop_preview_hair = _sphere_visual(Vector3(0, 0.585, 0), 0.145, Color(0.12, 0.075, 0.045))
 	preview.add_child(shop_preview_hair)
@@ -1394,6 +1394,8 @@ func _handle_vr_controls(delta: float) -> void:
 		return
 	var menu_pressed := left_controller.is_button_pressed(&"ax_button") or left_controller.is_button_pressed(&"by_button") or right_controller.is_button_pressed(&"ax_button") or right_controller.is_button_pressed(&"by_button")
 	if menu_pressed and not menu_was_pressed:
+		if menu_open and bundle_open:
+			bundle_open = false
 		if menu_open and radio_open:
 			radio_open = false
 			_update_menu_text()
@@ -1432,7 +1434,7 @@ func _handle_vr_controls(delta: float) -> void:
 			if pointer_hovered_item >= 0:
 				selected_item = SHOP_ITEMS.find(vr_menu_card_items[pointer_hovered_item])
 			if bundle_open:
-				menu_notice = "PURCHASES ARE NOT ENABLED YET.\\nNo money has been taken. The bundle is preview-only until a secure platform store checkout is connected."
+				menu_notice = "PURCHASES ARE NOT ENABLED YET.\nNo money has been taken. The bundle is preview-only until a secure platform store checkout is connected."
 				_update_menu_text()
 			elif radio_open:
 				var artist: String = RADIO_ARTISTS[radio_selected_artist]
