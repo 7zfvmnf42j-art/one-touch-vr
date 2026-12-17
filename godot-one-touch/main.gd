@@ -341,10 +341,10 @@ func _poll_online_network(delta: float) -> void:
 						# the next host state snapshot.
 						var impulse_data: Variant = event_payload.get("impulse", [])
 						if impulse_data is Array and impulse_data.size() == 3 and ball:
-							var remote_impulse := Vector3(float(impulse_data[0]), float(impulse_data[1]), float(impulse_data[2]))
-						if remote_impulse.length() > 0.01:
-							ball.sleeping = false
-							ball.apply_central_impulse(remote_impulse.limit_length(7.5))
+							var remote_impulse: Vector3 = Vector3(float(impulse_data[0]), float(impulse_data[1]), float(impulse_data[2]))
+							if remote_impulse.length() > 0.01:
+								ball.sleeping = false
+								ball.apply_central_impulse(remote_impulse.limit_length(7.5))
 	elif state == WebSocketPeer.STATE_CLOSED:
 		online_ws_joined = false
 		online_status = "ROOM CONNECTION CLOSED"
