@@ -1458,7 +1458,7 @@ func _handle_vr_controls(delta: float) -> void:
 				else:
 					selected_item = SHOP_ITEMS.find(vr_menu_card_items[pointer_hovered_item])
 			if multiplayer_open:
-				var chosen_multiplayer_item: String = MULTIPLAYER_MENU_ITEMS[multiplayer_selected]
+				var chosen_multiplayer_item = str(MULTIPLAYER_MENU_ITEMS[multiplayer_selected])
 				multiplayer_open = false
 				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL"]
 				for i in range(vr_menu_cards.size()):
