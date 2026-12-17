@@ -77,6 +77,9 @@ var vr_menu_pointer: MeshInstance3D
 var vr_menu_pointer_beam: MeshInstance3D
 var pointer_hovered_item := -1
 var vr_menu_card_items := ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL"]
+var multiplayer_open := false
+var multiplayer_selected := 0
+const MULTIPLAYER_MENU_ITEMS := ["CREATE ROOM", "JOIN ROOM", "BACK"]
 var menu_open := false
 var selected_item := 0
 var menu_was_pressed := false
@@ -1264,6 +1267,14 @@ func _update_menu_text() -> void:
 		menu_label.pixel_size = 0.00165
 		menu_label.text = "ONE TOUCH RADIO\n\nFAVOURITE ARTISTS\n%s\nTRIGGER: add / remove favourite\n\nAPPLE MUSIC: NOT CONNECTED\nQuest playback integration still needs a supported native bridge." % artist_lines
 		return
+	if multiplayer_open:
+		var multiplayer_lines := ""
+		for i in range(MULTIPLAYER_MENU_ITEMS.size()):
+			multiplayer_lines += ("▶ " if i == multiplayer_selected else "   ") + MULTIPLAYER_MENU_ITEMS[i] + "\n"
+		menu_label.position = Vector3(-1.46, 0.94, -0.105)
+		menu_label.font_size = 29
+		menu_label.text = "ONE TOUCH  |  MULTIPLAYER\n\nPLAY WITH YOUR FRIENDS\n\n%s\nONLINE: %s\n\nCreate a room first. Your friend selects JOIN ROOM to enter the waiting room.\n\nLEFT STICK: choose  •  TRIGGER: select" % [multiplayer_lines, online_status]
+		return
 	if name_editor_open:
 		var key_list := ""
 		for i in range(NAME_KEYS.size()):
@@ -1306,7 +1317,9 @@ func _refresh_menu_cards() -> void:
 	if vr_menu_cards.is_empty():
 		return
 	var active_card := -1
-	if selected_item >= 0 and selected_item < SHOP_ITEMS.size():
+	if multiplayer_open:
+		active_card = multiplayer_selected
+	elif selected_item >= 0 and selected_item < SHOP_ITEMS.size():
 		active_card = vr_menu_card_items.find(SHOP_ITEMS[selected_item])
 	for i in range(vr_menu_cards.size()):
 		var card := vr_menu_cards[i]
@@ -1423,6 +1436,10 @@ func _handle_vr_controls(delta: float) -> void:
 			name_char_index = posmod(name_char_index + (1 if stick.x > 0.65 or stick.y > 0.65 else -1), NAME_KEYS.size())
 			menu_nav_cooldown = 0.18
 			_update_menu_text()
+		elif menu_nav_cooldown <= 0.0 and multiplayer_open and absf(stick.y) > 0.65:
+			multiplayer_selected = posmod(multiplayer_selected + (-1 if stick.y > 0.0 else 1), MULTIPLAYER_MENU_ITEMS.size())
+			menu_nav_cooldown = 0.22
+			_update_menu_text()
 		elif menu_nav_cooldown <= 0.0 and absf(stick.y) > 0.65:
 			if creator_open:
 				creator_selected = posmod(creator_selected + (-1 if stick.y > 0.0 else 1), CREATOR_TYPES.size())
@@ -1432,8 +1449,24 @@ func _handle_vr_controls(delta: float) -> void:
 			_update_menu_text()
 		if trigger_pressed and not trigger_was_pressed and (not vr_menu_pointer.visible or pointer_hovered_item >= 0):
 			if pointer_hovered_item >= 0:
-				selected_item = SHOP_ITEMS.find(vr_menu_card_items[pointer_hovered_item])
-			if bundle_open:
+				if multiplayer_open:
+					multiplayer_selected = pointer_hovered_item
+				else:
+					selected_item = SHOP_ITEMS.find(vr_menu_card_items[pointer_hovered_item])
+			if multiplayer_open:
+				var chosen_multiplayer_item := MULTIPLAYER_MENU_ITEMS[multiplayer_selected]
+				multiplayer_open = false
+				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL"]
+				for i in range(vr_menu_cards.size()):
+					(vr_menu_cards[i].get_child(0) as Label3D).text = vr_menu_card_items[i]
+					vr_menu_cards[i].visible = true
+				if chosen_multiplayer_item == "CREATE ROOM":
+					_create_online_server()
+				elif chosen_multiplayer_item == "JOIN ROOM":
+					_join_online_server()
+				else:
+					_update_menu_text()
+			elif bundle_open:
 				menu_notice = "PURCHASES ARE NOT ENABLED YET.\nNo money has been taken. The bundle is preview-only until a secure platform store checkout is connected."
 				_update_menu_text()
 			elif radio_open:
@@ -1515,7 +1548,13 @@ func _handle_vr_controls(delta: float) -> void:
 				menu_notice = "VERIFIED IS STAFF-REVIEWED. It is separate from CC status and is not automatically awarded."
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "MULTIPLAYER":
-				menu_notice = "ONE TOUCH ONLINE\nSTATUS: %s\nChoose CREATE ONLINE SERVER, then your friend chooses JOIN ONLINE SERVER." % online_status
+				multiplayer_open = true
+				multiplayer_selected = 0
+				vr_menu_card_items = ["CREATE ROOM", "JOIN ROOM", "BACK", "", "", "", "", ""]
+				for i in range(vr_menu_cards.size()):
+					var card_label := vr_menu_cards[i].get_child(0) as Label3D
+					card_label.text = vr_menu_card_items[i]
+					vr_menu_cards[i].visible = i < 3
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "CREATE ONLINE SERVER":
 				_create_online_server()
