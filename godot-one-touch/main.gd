@@ -84,6 +84,9 @@ var vr_menu_card_items := ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PR
 var multiplayer_open := false
 var multiplayer_selected := 0
 const MULTIPLAYER_MENU_ITEMS := ["CREATE ROOM", "JOIN ROOM", "BACK"]
+var map_select_open := false
+var map_selected := 0
+const MAP_MENU_ITEMS := ["MAIN STADIUM", "TRAINING GROUND", "CHRISTMAS CUP", "BACK"]
 var menu_open := false
 var selected_item := 0
 var menu_was_pressed := false
@@ -1200,7 +1203,9 @@ func _update_vr_menu_pointer() -> void:
 		var over := panel_hit and absf(hit.x - p.x) <= 0.74 and absf(hit.y - p.y) <= 0.21
 		if over and vr_menu_cards[i].visible:
 			pointer_hovered_item = i
-			if multiplayer_open:
+			if map_select_open:
+				map_selected = i
+			elif multiplayer_open:
 				multiplayer_selected = i
 			else:
 				selected_item = SHOP_ITEMS.find(vr_menu_card_items[i])
@@ -1369,6 +1374,21 @@ func _update_menu_text() -> void:
 		menu_label.pixel_size = 0.00165
 		menu_label.text = "ONE TOUCH RADIO\n\nFAVOURITE ARTISTS\n%s\nTRIGGER: add / remove favourite\n\nAPPLE MUSIC: NOT CONNECTED\nQuest playback integration still needs a supported native bridge." % artist_lines
 		return
+	if map_select_open:
+		var map_lines := ""
+		for i in range(MAP_MENU_ITEMS.size()):
+			map_lines += ("▶ " if i == map_selected else "   ") + MAP_MENU_ITEMS[i] + "\n"
+		var map_descriptions := {
+			"MAIN STADIUM": "Full stadium bowl, crowd and match goals.",
+			"TRAINING GROUND": "Open practice space with cones and mini-goals.",
+			"CHRISTMAS CUP": "Winter pitch theme with festive decorations and snow."
+		}
+		var preview_name: String = MAP_MENU_ITEMS[map_selected]
+		menu_label.position = Vector3(-1.46, 0.94, -0.105)
+		menu_label.font_size = 27
+		menu_label.text = "ONE TOUCH  |  MAP SELECT\n\n%s\n\nPREVIEW: %s\n%s\n\nLEFT STICK: choose  •  TRIGGER: load map" % [map_lines, preview_name, str(map_descriptions.get(preview_name, "Return to the player hub."))]
+		_refresh_menu_cards()
+		return
 	if multiplayer_open:
 		var multiplayer_lines := ""
 		for i in range(MULTIPLAYER_MENU_ITEMS.size()):
@@ -1420,7 +1440,9 @@ func _refresh_menu_cards() -> void:
 	if vr_menu_cards.is_empty():
 		return
 	var active_card := -1
-	if multiplayer_open:
+	if map_select_open:
+		active_card = map_selected
+	elif multiplayer_open:
 		active_card = multiplayer_selected
 	elif selected_item >= 0 and selected_item < SHOP_ITEMS.size():
 		active_card = vr_menu_card_items.find(SHOP_ITEMS[selected_item])
@@ -1539,6 +1561,10 @@ func _handle_vr_controls(delta: float) -> void:
 			name_char_index = posmod(name_char_index + (1 if stick.x > 0.65 or stick.y > 0.65 else -1), NAME_KEYS.size())
 			menu_nav_cooldown = 0.18
 			_update_menu_text()
+		elif menu_nav_cooldown <= 0.0 and map_select_open and absf(stick.y) > 0.65:
+			map_selected = posmod(map_selected + (-1 if stick.y > 0.0 else 1), MAP_MENU_ITEMS.size())
+			menu_nav_cooldown = 0.22
+			_update_menu_text()
 		elif menu_nav_cooldown <= 0.0 and multiplayer_open and absf(stick.y) > 0.65:
 			multiplayer_selected = posmod(multiplayer_selected + (-1 if stick.y > 0.0 else 1), MULTIPLAYER_MENU_ITEMS.size())
 			menu_nav_cooldown = 0.22
@@ -1552,11 +1578,24 @@ func _handle_vr_controls(delta: float) -> void:
 			_update_menu_text()
 		if trigger_pressed and not trigger_was_pressed and (not vr_menu_pointer.visible or pointer_hovered_item >= 0):
 			if pointer_hovered_item >= 0:
-				if multiplayer_open:
+				if map_select_open:
+					map_selected = pointer_hovered_item
+				elif multiplayer_open:
 					multiplayer_selected = pointer_hovered_item
 				else:
 					selected_item = SHOP_ITEMS.find(vr_menu_card_items[pointer_hovered_item])
-			if multiplayer_open:
+			if map_select_open:
+				var chosen_map_item: String = MAP_MENU_ITEMS[map_selected]
+				map_select_open = false
+				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "CAMERA"]
+				for i in range(vr_menu_cards.size()):
+					(vr_menu_cards[i].get_child(0) as Label3D).text = vr_menu_card_items[i]
+					vr_menu_cards[i].visible = true
+				if chosen_map_item != "BACK":
+					_apply_map_selection(chosen_map_item)
+				else:
+					_update_menu_text()
+			elif multiplayer_open:
 				var chosen_multiplayer_item = str(MULTIPLAYER_MENU_ITEMS[multiplayer_selected])
 				multiplayer_open = false
 				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "CAMERA"]
@@ -1690,7 +1729,15 @@ func _handle_vr_controls(delta: float) -> void:
 				selected_item = SHOP_ITEMS.find("GRAPHICS: HIGH")
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "MAP SELECT":
-				selected_item = SHOP_ITEMS.find("MAP: MAIN STADIUM")
+				map_select_open = true
+				map_selected = MAP_MENU_ITEMS.find(active_map)
+				if map_selected < 0:
+					map_selected = 0
+				vr_menu_card_items = ["MAIN STADIUM", "TRAINING GROUND", "CHRISTMAS CUP", "BACK", "", "", "", "", "", ""]
+				for i in range(vr_menu_cards.size()):
+					var map_card_label := vr_menu_cards[i].get_child(0) as Label3D
+					map_card_label.text = vr_menu_card_items[i]
+					vr_menu_cards[i].visible = i < MAP_MENU_ITEMS.size()
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "TUTORIAL":
 				tutorial_step = 0
