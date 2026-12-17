@@ -1059,7 +1059,7 @@ func _make_boot_material(tint: Color) -> StandardMaterial3D:
 
 func _capture_photo() -> void:
 	# Save a clean in-game viewpoint capture inside One Touch app storage.
-	# Quest Gallery export requires a native Android MediaStore bridge.
+	# Quest Gallery export still requires a native Android MediaStore bridge.
 	var was_visible := vr_menu.visible
 	vr_menu.visible = false
 	await RenderingServer.frame_post_draw
@@ -1068,14 +1068,17 @@ func _capture_photo() -> void:
 	var dir_error := DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
 	if dir_error != OK and dir_error != ERR_ALREADY_EXISTS:
 		creator_status = "PHOTO SAVE FAILED"
+		menu_notice = "PHOTO SAVE FAILED. Please try again."
 	else:
 		var stamp := Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
 		var path := folder + "/OneTouch_" + stamp + ".png"
 		var save_error := photo.save_png(path)
-		creator_status = "PHOTO SAVED: " + path if save_error == OK else "PHOTO SAVE FAILED"
-		menu_notice = "PHOTO SAVED INSIDE ONE TOUCH VR\n" + path
-	else:
-		menu_notice = "PHOTO SAVE FAILED. Please try again."
+		if save_error == OK:
+			creator_status = "PHOTO SAVED: " + path
+			menu_notice = "PHOTO SAVED INSIDE ONE TOUCH VR\\n" + path
+		else:
+			creator_status = "PHOTO SAVE FAILED"
+			menu_notice = "PHOTO SAVE FAILED. Please try again."
 	vr_menu.visible = was_visible
 	menu_open = was_visible
 	_update_menu_text()
