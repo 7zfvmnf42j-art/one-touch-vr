@@ -5,7 +5,7 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
+const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -91,6 +91,18 @@ var previous_player_world_position := Vector3.ZERO
 var has_previous_player_position := false
 var menu_nav_cooldown := 0.0
 var shop_preview_torso: MeshInstance3D
+var shop_preview_head: MeshInstance3D
+var shop_preview_hair: MeshInstance3D
+var bundle_open := false
+var selected_bundle := 0
+const BUNDLE_NAMES := ["STREET AVATAR", "ELITE PLAYER", "CHRISTMAS DROP", "LEGEND EDITION"]
+const BUNDLE_PRICES := ["£1.99", "£3.99", "£2.49", "£4.99"]
+const BUNDLE_CONTENTS := [
+	"Streetwear avatar style, custom face look, street kit and colourful boots.",
+	"Elite avatar style, premium kit, gloves, profile frame and signature boots.",
+	"Festive avatar style, Christmas kit, winter boots and seasonal profile frame.",
+	"Legend avatar style, classic kit, gold boots and exclusive celebration."
+]
 var equipped_item := 0
 var creator_open := false
 var cc_badges_open := false
@@ -1225,6 +1237,22 @@ func _position_vr_menu_in_front_of_camera() -> void:
 func _update_menu_text() -> void:
 	if menu_label == null:
 		return
+	if bundle_open:
+		var bundle_lines := ""
+		for i in range(BUNDLE_NAMES.size()):
+			bundle_lines += ("▶ " if i == selected_bundle else "   ") + BUNDLE_NAMES[i] + "  " + BUNDLE_PRICES[i] + "\n"
+		var bundle_colour := [Color(0.08, 0.24, 0.32), Color(0.12, 0.18, 0.48), Color(0.58, 0.045, 0.08), Color(0.55, 0.38, 0.08)][selected_bundle]
+		if shop_preview_torso and shop_preview_torso.material_override is StandardMaterial3D:
+			(shop_preview_torso.material_override as StandardMaterial3D).albedo_color = bundle_colour
+		if shop_preview_head and shop_preview_head.material_override is StandardMaterial3D:
+			(shop_preview_head.material_override as StandardMaterial3D).albedo_color = [Color(0.66, 0.43, 0.30), Color(0.72, 0.52, 0.38), Color(0.48, 0.31, 0.23), Color(0.78, 0.58, 0.43)][selected_bundle]
+		if shop_preview_hair and shop_preview_hair.material_override is StandardMaterial3D:
+			(shop_preview_hair.material_override as StandardMaterial3D).albedo_color = [Color(0.035, 0.03, 0.025), Color(0.12, 0.075, 0.045), Color(0.035, 0.035, 0.04), Color(0.78, 0.62, 0.22)][selected_bundle]
+		menu_label.position = Vector3(-1.46, 0.94, -0.105)
+		menu_label.font_size = 27
+		menu_label.pixel_size = 0.00155
+		menu_label.text = "ONE TOUCH  |  BUNDLE STORE\\n\\n%s\\n\\n%s\\n\\nCONTENTS\\n%s\\n\\nLEFT STICK: browse bundles\\nRIGHT TRIGGER: view checkout\\n\\nSTORE CHECKOUT: NOT CONNECTED" % [bundle_lines, BUNDLE_NAMES[selected_bundle] + "  " + BUNDLE_PRICES[selected_bundle], BUNDLE_CONTENTS[selected_bundle]]
+		return
 	if radio_open:
 		var artist_lines := ""
 		for i in range(RADIO_ARTISTS.size()):
@@ -1298,7 +1326,10 @@ func _build_shop_preview() -> void:
 	vr_menu.add_child(preview)
 	shop_preview_torso = _capsule_visual(Vector3(0, 0.05, 0), Vector3(0.38, 0.68, 0.38), Color(0.08, 0.22, 0.78))
 	preview.add_child(shop_preview_torso)
-	preview.add_child(_sphere_visual(Vector3(0, 0.48, 0), 0.14, Color(0.72, 0.52, 0.38)))
+	 shop_preview_head = _sphere_visual(Vector3(0, 0.48, 0), 0.14, Color(0.72, 0.52, 0.38))
+	preview.add_child(shop_preview_head)
+	shop_preview_hair = _sphere_visual(Vector3(0, 0.585, 0), 0.145, Color(0.12, 0.075, 0.045))
+	preview.add_child(shop_preview_hair)
 	preview.add_child(_capsule_visual(Vector3(-0.12, -0.48, 0), Vector3(0.14, 0.62, 0.14), Color(0.12, 0.12, 0.16)))
 	preview.add_child(_capsule_visual(Vector3(0.12, -0.48, 0), Vector3(0.14, 0.62, 0.14), Color(0.12, 0.12, 0.16)))
 	preview.add_child(_box_visual_node(Vector3(0.18, 0.09, 0.32), Vector3(-0.12, -0.82, -0.04), Color(0.04, 0.04, 0.05)))
@@ -1378,7 +1409,11 @@ func _handle_vr_controls(delta: float) -> void:
 	var turn_stick := right_controller.get_vector2(&"primary")
 	if menu_open:
 		menu_nav_cooldown = maxf(0.0, menu_nav_cooldown - delta)
-		if menu_nav_cooldown <= 0.0 and radio_open and absf(stick.y) > 0.65:
+		if menu_nav_cooldown <= 0.0 and bundle_open and absf(stick.y) > 0.65:
+			selected_bundle = posmod(selected_bundle + (-1 if stick.y > 0.0 else 1), BUNDLE_NAMES.size())
+			menu_nav_cooldown = 0.22
+			_update_menu_text()
+		elif menu_nav_cooldown <= 0.0 and radio_open and absf(stick.y) > 0.65:
 			radio_selected_artist = posmod(radio_selected_artist + (-1 if stick.y > 0.0 else 1), RADIO_ARTISTS.size())
 			menu_nav_cooldown = 0.22
 			_update_menu_text()
@@ -1396,7 +1431,10 @@ func _handle_vr_controls(delta: float) -> void:
 		if trigger_pressed and not trigger_was_pressed and (not vr_menu_pointer.visible or pointer_hovered_item >= 0):
 			if pointer_hovered_item >= 0:
 				selected_item = SHOP_ITEMS.find(vr_menu_card_items[pointer_hovered_item])
-			if radio_open:
+			if bundle_open:
+				menu_notice = "PURCHASES ARE NOT ENABLED YET.\\nNo money has been taken. The bundle is preview-only until a secure platform store checkout is connected."
+				_update_menu_text()
+			elif radio_open:
 				var artist: String = RADIO_ARTISTS[radio_selected_artist]
 				if radio_favourites.has(artist):
 					radio_favourites.erase(artist)
@@ -1432,6 +1470,10 @@ func _handle_vr_controls(delta: float) -> void:
 				_update_menu_text()
 			elif creator_open:
 				creator_status = "AI service connection required"
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "BUNDLES":
+				bundle_open = true
+				selected_bundle = 0
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "ONE TOUCH RADIO":
 				radio_open = true
@@ -1494,6 +1536,10 @@ func _handle_vr_controls(delta: float) -> void:
 				selected_item = SHOP_ITEMS.find("Default Kit")
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "SHOP":
+				bundle_open = true
+				selected_bundle = 0
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "Default Kit":
 				selected_item = SHOP_ITEMS.find("Default Kit")
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "SETTINGS":
