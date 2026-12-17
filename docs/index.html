@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="One Touch VR is an independent VR football project for Meta Quest. Follow development, explore features and get the latest Quest build.">
+  <title>One Touch VR — Own the Pitch</title>
+  <style>
+    :root{color-scheme:dark;--bg:#07111f;--panel:#0d1c2d;--panel2:#10253a;--line:#1d3852;--blue:#1689e8;--cyan:#51c7ff;--white:#f5f8fc;--muted:#9bb0c5;--green:#8ee2b0}
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;background:radial-gradient(ellipse at 78% 8%,#12345a 0,transparent 34%),linear-gradient(180deg,#07111f,#091827 55%,#07111f);color:var(--white);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    a{color:inherit;text-decoration:none}
+    .wrap{width:min(1120px,calc(100% - 40px));margin:auto}
+    header{position:sticky;top:0;z-index:10;background:#07111fe8;backdrop-filter:blur(16px);border-bottom:1px solid #183047}
+    .nav{height:72px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:900;letter-spacing:.12em}
+    .mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(145deg,#52caff,#126bd2);display:grid;place-items:center;color:#04101c;font-size:19px;font-weight:1000;box-shadow:0 0 28px #1689e855}
+    nav{display:flex;gap:26px;color:var(--muted);font-size:14px;font-weight:650}
+    nav a:hover{color:white}
+    .nav-cta,.button{display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:10px;padding:13px 18px;font-weight:800;font-size:14px;transition:transform .18s ease,background .18s ease}
+    .nav-cta,.primary{background:linear-gradient(135deg,#28a9f7,#1269d4);color:white;box-shadow:0 12px 30px #087bd333}
+    .button:hover,.nav-cta:hover{transform:translateY(-2px)}
+    .secondary{border:1px solid #31506b;background:#102338;color:#eaf5ff}
+    .hero{padding:86px 0 76px;display:grid;grid-template-columns:1.05fr .95fr;gap:44px;align-items:center;min-height:560px}
+    .eyebrow{display:inline-flex;align-items:center;gap:9px;color:#8bd7ff;font-size:12px;font-weight:900;letter-spacing:.18em;text-transform:uppercase}
+    .dot{width:7px;height:7px;border-radius:50%;background:#60d79a;box-shadow:0 0 12px #60d79a}
+    h1{font-size:clamp(48px,7vw,82px);line-height:.96;letter-spacing:-.065em;margin:20px 0 22px;font-weight:950}
+    h1 span{color:#55c6ff}
+    .lead{max-width:540px;color:#b2c4d6;font-size:18px;line-height:1.7;margin:0 0 30px}
+    .actions{display:flex;flex-wrap:wrap;gap:12px}
+    .fine{color:#8199af;font-size:12px;margin-top:18px;line-height:1.6}
+    .pitch-card{position:relative;min-height:365px;border:1px solid #31506b;border-radius:24px;overflow:hidden;background:linear-gradient(160deg,#123858,#0c2034 55%,#07111f);box-shadow:0 30px 80px #0008}
+    .stadium{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 49px,#ffffff08 50px 51px),linear-gradient(180deg,#173b5b 0 31%,#0c2a3d 31% 100%)}
+    .roof{position:absolute;left:7%;right:7%;top:8%;height:35%;border:12px solid #28435a;border-bottom:0;border-radius:50% 50% 0 0;box-shadow:0 0 0 2px #5e7890}
+    .field{position:absolute;left:12%;right:12%;bottom:10%;height:48%;border:2px solid #cce8d5aa;background:repeating-linear-gradient(90deg,#176a4a 0 10%,#1c7954 10% 20%);transform:perspective(450px) rotateX(16deg);box-shadow:0 15px 45px #0007}
+    .field:before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid #d8f0dfaa}
+    .field:after{content:"";position:absolute;width:24%;height:35%;left:38%;top:32%;border:2px solid #d8f0dfaa;border-radius:50%}
+    .goal{position:absolute;left:39%;top:48%;width:22%;height:16%;border:3px solid #e9f4f0;border-bottom:0;opacity:.85}
+    .ball{position:absolute;width:28px;height:28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,white 0 18%,#b8c8d2 48%,#526b7c 100%);right:27%;bottom:25%;box-shadow:0 8px 20px #0008}
+    .card-tag{position:absolute;left:22px;top:22px;padding:9px 12px;border:1px solid #6da7c966;background:#07111fbf;border-radius:999px;color:#c6eaff;font-size:11px;font-weight:900;letter-spacing:.13em}
+    .pitch-caption{position:absolute;left:24px;right:24px;bottom:22px;display:flex;justify-content:space-between;align-items:end;gap:15px}
+    .pitch-caption strong{font-size:22px;letter-spacing:-.03em}
+    .pitch-caption small{color:#a8c0d3}
+    section{padding:68px 0}
+    .section-head{display:flex;justify-content:space-between;align-items:end;gap:24px;margin-bottom:26px}
+    .kicker{color:#56c6ff;font-size:11px;font-weight:900;letter-spacing:.18em;text-transform:uppercase}
+    h2{font-size:clamp(30px,4vw,43px);letter-spacing:-.05em;margin:9px 0 0}
+    .section-head p{max-width:430px;color:var(--muted);line-height:1.65;margin:0}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+    .feature,.map,.community{background:linear-gradient(160deg,#10263b,#0b1a2a);border:1px solid var(--line);border-radius:17px;padding:22px}
+    .icon{width:42px;height:42px;border-radius:12px;background:#123c5e;color:#72d2ff;display:grid;place-items:center;font-size:20px;margin-bottom:18px}
+    .feature h3,.map h3,.community h3{margin:0 0 8px;font-size:18px}
+    .feature p,.map p,.community p{color:var(--muted);font-size:14px;line-height:1.65;margin:0}
+    .map-art{height:128px;border-radius:11px;margin-bottom:18px;overflow:hidden;position:relative;background:linear-gradient(180deg,#153b5b 0 38%,#155c41 38%)}
+    .map-art:before{content:"";position:absolute;inset:16px 14px;border:2px solid #d8f0df99}
+    .map-art:after{content:"";position:absolute;left:50%;top:16px;bottom:16px;border-left:2px solid #d8f0df99}
+    .map-art.training{background:linear-gradient(180deg,#1b3449 0 38%,#26724e 38%)}
+    .map-art.training:before{inset:16px 20px;border-style:dashed}
+    .map-art.christmas{background:linear-gradient(180deg,#172b46 0 38%,#d8e4ec 38%)}
+    .map-art.christmas:before{border-color:#fff}
+    .map-art.christmas:after{border-color:#fff}
+    .status{display:inline-block;margin-top:14px;color:var(--green);font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
+    .community-band{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .community{padding:30px}
+    .community .button{margin-top:20px}
+    .notice{border:1px solid #31506b;background:#0b1b2b;border-radius:14px;padding:18px 20px;color:#b4c7d8;font-size:13px;line-height:1.6;margin-top:18px}
+    footer{border-top:1px solid #183047;padding:28px 0 40px;color:#8299ad;font-size:12px}
+    .foot{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+    @media(max-width:800px){.hero{grid-template-columns:1fr;padding:64px 0 45px;min-height:0}.pitch-card{min-height:300px}.grid{grid-template-columns:1fr 1fr}.section-head{display:block}.section-head p{margin-top:12px}.community-band{grid-template-columns:1fr}nav{gap:13px}.nav-cta{display:none}}
+    @media(max-width:540px){.wrap{width:min(100% - 28px,1120px)}.nav{height:62px}.brand{font-size:12px}nav{font-size:12px;gap:10px}nav a:nth-child(3){display:none}.hero{padding-top:52px}h1{font-size:52px}.lead{font-size:16px}.grid{grid-template-columns:1fr}.pitch-card{min-height:260px}.actions .button{width:100%}section{padding:48px 0}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#top" aria-label="One Touch VR home"><span class="mark">1</span><span>ONE TOUCH VR</span></a>
+      <nav aria-label="Main navigation">
+        <a href="#features">Features</a><a href="#maps">Stadiums</a><a href="#community">Community</a>
+      </nav>
+      <a class="nav-cta" href="https://github.com/7zfvmnf42j-art/one-touch-vr/releases/latest">Get the Quest build ↗</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="wrap hero">
+      <div>
+        <div class="eyebrow"><span class="dot"></span> Independent VR football project</div>
+        <h1>OWN<br>THE <span>PITCH.</span></h1>
+        <p class="lead">A native VR football game built for Meta Quest. Move with your controllers, play with your feet and make every touch count.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/7zfvmnf42j-art/one-touch-vr/releases/latest">Download latest Quest build ↗</a>
+          <a class="button secondary" href="https://discord.gg/H2z4CzHb3">Join the Discord</a>
+        </div>
+        <p class="fine">Quest APK prototype · No website account required · Development builds may change</p>
+      </div>
+      <div class="pitch-card" aria-label="Stylised football stadium illustration">
+        <div class="stadium"></div><div class="roof"></div><div class="field"></div><div class="goal"></div><div class="ball"></div>
+        <div class="card-tag">ONE TOUCH / MATCHDAY</div>
+        <div class="pitch-caption"><div><strong>THE NEXT TOUCH IS YOURS.</strong><br><small>Built for standalone VR</small></div><small>QUEST 3S READY TARGET</small></div>
+      </div>
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <div class="section-head"><div><div class="kicker">The game</div><h2>Made for VR football.</h2></div><p>One Touch is being developed as a proper standalone headset game, not a browser football demo.</p></div>
+        <div class="grid">
+          <article class="feature"><div class="icon">⚽</div><h3>Controller-tracked boots</h3><p>Your controllers drive your virtual feet. The goal is direct movement, free positioning and more natural touches.</p></article>
+          <article class="feature"><div class="icon">⌖</div><h3>Pick your pitch</h3><p>Choose between the main stadium, training ground and seasonal Christmas Cup setting.</p></article>
+          <article class="feature"><div class="icon">◉</div><h3>In-game camera</h3><p>Capture a view from inside the game. Current prototype saves captures in app storage.</p></article>
+          <article class="feature"><div class="icon">▣</div><h3>VR player hub</h3><p>Use a world-space menu for play, training, locker, profile, settings and other game sections.</p></article>
+          <article class="feature"><div class="icon">↗</div><h3>Play with friends</h3><p>Online room and player-sync systems are being tested. Multiplayer is not yet advertised as fully reliable.</p></article>
+          <article class="feature"><div class="icon">◈</div><h3>Quest-first performance</h3><p>Graphics options are being tuned around standalone headset performance, with Quest 3S as the target device.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="maps">
+      <div class="wrap">
+        <div class="section-head"><div><div class="kicker">Choose your setting</div><h2>Three pitches. One game.</h2></div><p>Map selection is part of the in-game hub. More stadium environments can be added as development continues.</p></div>
+        <div class="grid">
+          <article class="map"><div class="map-art"></div><h3>Main Stadium</h3><p>The main match setting with stands, goals and crowd dressing.</p><span class="status">Available in prototype</span></article>
+          <article class="map"><div class="map-art training"></div><h3>Training Ground</h3><p>A practice layout with cones and smaller goals for working on control.</p><span class="status">Available in prototype</span></article>
+          <article class="map"><div class="map-art christmas"></div><h3>Christmas Cup</h3><p>A seasonal pitch theme with winter decorations and snowfall.</p><span class="status">Seasonal prototype</span></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="community">
+      <div class="wrap">
+        <div class="section-head"><div><div class="kicker">Stay connected</div><h2>Be part of the build.</h2></div><p>Follow updates, share feedback and find other players in the One Touch community.</p></div>
+        <div class="community-band">
+          <article class="community"><div class="kicker">For players</div><h3>Get the latest Quest APK</h3><p>Open the releases page to see the newest build and its download notes. Install only builds you trust.</p><a class="button primary" href="https://github.com/7zfvmnf42j-art/one-touch-vr/releases/latest">View latest release ↗</a></article>
+          <article class="community"><div class="kicker">Community hub</div><h3>Join One Touch VR on Discord</h3><p>Keep up with development news, find people to test with and share suggestions.</p><a class="button secondary" href="https://discord.gg/H2z4CzHb3">Join Discord ↗</a></article>
+        </div>
+        <div class="notice"><strong>Development note:</strong> One Touch VR is an early prototype. Online play, Quest Gallery photo export and physical-headset verification must be confirmed before they are described as finished.</div>
+      </div>
+    </section>
+  </main>
+
+  <footer><div class="wrap foot"><span>© One Touch VR · Independent project</span><span>Built for Meta Quest · Native VR · No sign-in required to browse</span></div></footer>
+</body>
+</html>
