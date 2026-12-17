@@ -329,6 +329,13 @@ func _send_online_state() -> void:
 		return
 	var p := xr_origin.global_position
 	var payload := {"player_id": player_id, "position": [p.x, p.y, p.z], "yaw": xr_origin.rotation.y}
+	# Replicate the controller-driven boots in player-local coordinates so
+	# remote players see the same foot placement as the local player.
+	if left_foot_visual and right_foot_visual:
+		var left_local := xr_origin.to_local(left_foot_visual.global_position)
+		var right_local := xr_origin.to_local(right_foot_visual.global_position)
+		payload["left_foot"] = [left_local.x, left_local.y, left_local.z]
+		payload["right_foot"] = [right_local.x, right_local.y, right_local.z]
 	if online_room_host:
 		payload["ball_position"] = [ball.global_position.x, ball.global_position.y, ball.global_position.z]
 		payload["ball_velocity"] = [ball.linear_velocity.x, ball.linear_velocity.y, ball.linear_velocity.z]
@@ -347,7 +354,8 @@ func _apply_remote_player_state(state: Dictionary) -> void:
 		body_mesh.height = 0.82
 		torso.mesh = body_mesh
 		var body_mat := StandardMaterial3D.new()
-		body_mat.albedo_color = Color(0.74, 0.08, 0.12)
+		body_mat.albedo_color = Color(0.035, 0.20, 0.78)
+		body_mat.roughness = 0.82
 		torso.material_override = body_mat
 		torso.position.y = 1.0
 		remote.add_child(torso)
@@ -357,14 +365,40 @@ func _apply_remote_player_state(state: Dictionary) -> void:
 		head_mesh.height = 0.28
 		head.mesh = head_mesh
 		head.position.y = 1.58
+		var head_mat := StandardMaterial3D.new()
+		head_mat.albedo_color = Color(0.68, 0.49, 0.36)
+		head.material_override = head_mat
 		remote.add_child(head)
+		# Remote boots are driven by the exact controller-foot positions
+		# broadcast by the owning player, rather than an unrelated gait.
+		for foot_name in ["LeftRemoteBoot", "RightRemoteBoot"]:
+			var boot := MeshInstance3D.new()
+			var boot_mesh := BoxMesh.new()
+			boot_mesh.size = Vector3(0.19, 0.10, 0.31)
+			boot.mesh = boot_mesh
+			boot.material_override = _make_boot_material(Color(0.035, 0.045, 0.06))
+			boot.name = foot_name
+			remote.add_child(boot)
 		add_child(remote)
 		remote_players[remote_id] = remote
 	var remote_player: Node3D = remote_players[remote_id]
 	var pos: Array = state.get("position", [])
 	if pos.size() == 3:
-		remote_player.global_position = Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
-	remote_player.rotation.y = float(state.get("yaw", 0.0))
+		var target_position := Vector3(float(pos[0]), float(pos[1]), float(pos[2]))
+		remote_player.global_position = remote_player.global_position.lerp(target_position, 0.42)
+	remote_player.rotation.y = lerp_angle(remote_player.rotation.y, float(state.get("yaw", 0.0)), 0.42)
+	var left_pos: Array = state.get("left_foot", [])
+	var right_pos: Array = state.get("right_foot", [])
+	if left_pos.size() == 3:
+		var left_boot := remote_player.get_node_or_null("LeftRemoteBoot") as MeshInstance3D
+		if left_boot:
+			var left_target := Vector3(float(left_pos[0]), float(left_pos[1]), float(left_pos[2]))
+			left_boot.position = left_boot.position.lerp(left_target, 0.55)
+	if right_pos.size() == 3:
+		var right_boot := remote_player.get_node_or_null("RightRemoteBoot") as MeshInstance3D
+		if right_boot:
+			var right_target := Vector3(float(right_pos[0]), float(right_pos[1]), float(right_pos[2]))
+			right_boot.position = right_boot.position.lerp(right_target, 0.55)
 	if not online_room_host and ball and state.get("ball_position", []) is Array:
 		var bp: Array = state.get("ball_position", [])
 		var bv: Array = state.get("ball_velocity", [])
