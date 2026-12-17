@@ -241,27 +241,27 @@ func _authenticate_online_player() -> void:
 
 func _submit_cc_application() -> void:
 	if not online_ready:
-		menu_notice = "CC APPLICATION NEEDS ONLINE SIGN-IN.\\nSTATUS: " + online_status
+		menu_notice = "CC APPLICATION NEEDS ONLINE SIGN-IN.\nSTATUS: " + online_status
 		_update_menu_text()
 		return
 	var payload := {"user_id": online_user_id, "player_id": player_id, "display_name": player_name, "requested_rank": "Bronze", "evidence_url": "", "status": "pending"}
 	var result := await _supabase_request(HTTPClient.METHOD_POST, "/rest/v1/cc_applications", payload, PackedStringArray(["Prefer: return=minimal"]))
 	if result.get("ok", false):
-		menu_notice = "CC APPLICATION SENT\\nPLAYER ID: %s\\nSTATUS: PENDING STAFF REVIEW\\nRanks: Bronze, Silver, Gold, Platinum, Diamond, Emerald.\\nVerified is separate." % player_id
+		menu_notice = "CC APPLICATION SENT\nPLAYER ID: %s\nSTATUS: PENDING STAFF REVIEW\nRanks: Bronze, Silver, Gold, Platinum, Diamond, Emerald.\nVerified is separate." % player_id
 	else:
-		menu_notice = "CC APPLICATION FAILED\\n" + str(result.get("error", "Try again later."))
+		menu_notice = "CC APPLICATION FAILED\n" + str(result.get("error", "Try again later."))
 	_update_menu_text()
 
 func _create_online_server() -> void:
 	if not online_ready:
-		menu_notice = "ONLINE SIGN-IN REQUIRED\\n" + online_status
+		menu_notice = "ONLINE SIGN-IN REQUIRED\n" + online_status
 		_update_menu_text()
 		return
 	var code := str(randi_range(100000, 999999))
 	var payload := {"room_code": code, "visibility": "public", "team_size": 11, "status": "waiting", "created_by": online_user_id}
 	var result := await _supabase_request(HTTPClient.METHOD_POST, "/rest/v1/game_rooms", payload, PackedStringArray(["Prefer: return=representation"]))
 	if not result.get("ok", false):
-		menu_notice = "SERVER CREATE FAILED\\n" + str(result.get("error", "Try again."))
+		menu_notice = "SERVER CREATE FAILED\n" + str(result.get("error", "Try again."))
 		_update_menu_text()
 		return
 	var rows: Variant = result.get("data", [])
@@ -276,12 +276,12 @@ func _create_online_server() -> void:
 
 func _join_online_server() -> void:
 	if not online_ready:
-		menu_notice = "ONLINE SIGN-IN REQUIRED\\n" + online_status
+		menu_notice = "ONLINE SIGN-IN REQUIRED\n" + online_status
 		_update_menu_text()
 		return
 	var result := await _supabase_request(HTTPClient.METHOD_GET, "/rest/v1/game_rooms?select=id,room_code&visibility=eq.public&status=eq.waiting&order=created_at.asc&limit=1")
 	if not result.get("ok", false):
-		menu_notice = "SERVER LIST FAILED\\n" + str(result.get("error", "Try again."))
+		menu_notice = "SERVER LIST FAILED\n" + str(result.get("error", "Try again."))
 		_update_menu_text()
 		return
 	var rows: Variant = result.get("data", [])
@@ -298,7 +298,7 @@ func _join_created_room() -> void:
 	var member := {"room_id": online_room_id, "user_id": online_user_id, "display_name": player_name, "team": randi_range(1, 2)}
 	var joined := await _supabase_request(HTTPClient.METHOD_POST, "/rest/v1/game_room_players", member, PackedStringArray(["Prefer: return=minimal"]))
 	if not joined.get("ok", false):
-		menu_notice = "COULD NOT JOIN SERVER\\n" + str(joined.get("error", "Try again."))
+		menu_notice = "COULD NOT JOIN SERVER\n" + str(joined.get("error", "Try again."))
 		_update_menu_text()
 		return
 	online_topic = "realtime:room:" + online_room_id
@@ -312,7 +312,7 @@ func _join_created_room() -> void:
 		return
 	online_ws_joined = false
 	online_heartbeat_timer = 0.0
-	menu_notice = "SERVER JOINED\\nROOM CODE: %s\\nPLAYER ID: %s\\nCONNECTING..." % [online_room_code, player_id]
+	menu_notice = "SERVER JOINED\nROOM CODE: %s\nPLAYER ID: %s\nCONNECTING..." % [online_room_code, player_id]
 	_update_menu_text()
 
 func _poll_online_network(delta: float) -> void:
@@ -1075,7 +1075,7 @@ func _capture_photo() -> void:
 		var save_error := photo.save_png(path)
 		if save_error == OK:
 			creator_status = "PHOTO SAVED: " + path
-			menu_notice = "PHOTO SAVED INSIDE ONE TOUCH VR\\n" + path
+			menu_notice = "PHOTO SAVED INSIDE ONE TOUCH VR\n" + path
 		else:
 			creator_status = "PHOTO SAVE FAILED"
 			menu_notice = "PHOTO SAVE FAILED. Please try again."
