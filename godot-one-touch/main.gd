@@ -1781,8 +1781,6 @@ func _handle_vr_controls(delta: float) -> void:
 				else:
 					tutorial_step = 0
 				_update_menu_text()
-			elif false:
-				pass
 			elif SHOP_ITEMS[selected_item] == "TRAINING" or SHOP_ITEMS[selected_item] == "PLAY TRAINING" or SHOP_ITEMS[selected_item] == "START TRAINING":
 				menu_open = false
 				vr_menu.visible = false
