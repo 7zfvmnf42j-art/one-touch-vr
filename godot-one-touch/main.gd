@@ -68,8 +68,8 @@ var left_thigh: MeshInstance3D
 var right_thigh: MeshInstance3D
 var left_knee_joint: MeshInstance3D
 var right_knee_joint: MeshInstance3D
-var left_foot_visual: MeshInstance3D
-var right_foot_visual: MeshInstance3D
+var left_foot_visual: Node3D
+var right_foot_visual: Node3D
 var vr_menu: Node3D
 var loading_screen: Node3D
 var loading_title: Label3D
@@ -950,7 +950,7 @@ func _build_vr_menu() -> void:
 	vr_menu.visible = true
 
 
-func _build_halftime_boot(controller: XRController3D) -> MeshInstance3D:
+func _build_halftime_boot(controller: XRController3D) -> Node3D:
 	# A controller-tracked boot with a rounded upper, shaped toe, heel,
 	# visible laces and lightweight studs. The whole boot follows its controller.
 	var boot_root := Node3D.new()
@@ -1006,7 +1006,9 @@ func _build_halftime_boot(controller: XRController3D) -> MeshInstance3D:
 		stud.position = Vector3(0.0 if stud_index % 2 == 0 else 0.045, -0.091, -0.13 + float(stud_index) * 0.052)
 		stud.material_override = _make_boot_material(Color(0.035, 0.04, 0.05))
 		boot_root.add_child(stud)
-	return upper
+	# Return the boot root, not just the upper mesh. All tracking, leg anchoring,
+	# network replication and kick collision checks now use the same foot origin.
+	return boot_root
 
 func _build_loading_screen() -> void:
 	if xr_camera == null:
@@ -1813,6 +1815,7 @@ func _update_avatar_attachment() -> void:
 	# Hip anchors follow the avatar's tracked head height and sit just below
 	# the shorts. No knee joints, gait animation, or ankle reach clamps.
 	# The boots remain parented directly to their controllers for free placement.
+	# Use the boot-root origin so the sock meets the heel/ankle, not the upper-mesh centre.
 	var left_hip := Vector3(-0.13, head_height - 1.0, 0.0)
 	var right_hip := Vector3(0.13, head_height - 1.0, 0.0)
 	if left_foot_visual and left_leg:
@@ -2212,7 +2215,7 @@ func _add_pitch_line(at: Vector3, size: Vector3) -> void:
 	mat.albedo_color = Color(0.88, 0.92, 0.82)
 	line.material_override = mat
 	add_child(line)
-func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRController3D, cooldown: float, delta: float) -> bool:
+func _kick_from_foot(foot: Node3D, previous: Vector3, controller: XRController3D, cooldown: float, delta: float) -> bool:
 	if foot == null or controller == null or cooldown > 0.0 or delta <= 0.0:
 		return false
 	var current := foot.global_position
