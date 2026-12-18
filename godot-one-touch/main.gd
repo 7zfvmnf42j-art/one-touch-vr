@@ -5,7 +5,9 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
-const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
+const CLUB_BOOT_ITEMS := ["WEST HAM BOOTS", "SOUTHAMPTON BOOTS", "WOLVES BOOTS", "WEST HAM AWAY", "SAINTS AWAY", "WOLVES AWAY", "CLARET NIGHT", "GOLD NIGHT", "ICE BLUE"]
+const HOME_MENU_ITEMS := ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "CAMERA"]
+const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "WEST HAM BOOTS", "SOUTHAMPTON BOOTS", "WOLVES BOOTS", "WEST HAM AWAY", "SAINTS AWAY", "WOLVES AWAY", "CLARET NIGHT", "GOLD NIGHT", "ICE BLUE", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -81,6 +83,7 @@ var vr_menu_pointer: MeshInstance3D
 var vr_menu_pointer_beam: MeshInstance3D
 var pointer_hovered_item := -1
 var vr_menu_card_items := ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "CAMERA"]
+var club_boot_open := false
 var multiplayer_open := false
 var multiplayer_selected := 0
 const MULTIPLAYER_MENU_ITEMS := ["CREATE ROOM", "JOIN ROOM", "BACK"]
@@ -1347,6 +1350,14 @@ func _position_vr_menu_in_front_of_camera() -> void:
 func _update_menu_text() -> void:
 	if menu_label == null:
 		return
+	if club_boot_open:
+		var boot_name: String = SHOP_ITEMS[selected_item]
+		var boot_descriptions := {"WEST HAM BOOTS": "Claret leather, sky-blue panels and a tiny crossed-hammers detail.", "SOUTHAMPTON BOOTS": "Red-and-white panels with a small rose detail hidden on the heel.", "WOLVES BOOTS": "Black and old-gold finish with a subtle geometric wolf-track pattern.", "WEST HAM AWAY": "A pale away colourway with claret stitching and blue heel tab.", "SAINTS AWAY": "White upper, red sole and a tiny rose hidden inside the tongue.", "WOLVES AWAY": "Gold upper, black heel and a small paw-mark detail.", "CLARET NIGHT": "Deep claret upper with low-key blue detailing.", "GOLD NIGHT": "Black upper with muted gold trim.", "ICE BLUE": "Frosted blue upper with white stitching."}
+		menu_label.position = Vector3(-1.43, 0.91, -0.11)
+		menu_label.font_size = 25
+		menu_label.text = "ONE TOUCH  |  BOOT LOCKER\\n\\n%s\\n\\n%s\\n\\n%s\\n\\nLEFT STICK: browse\\nRIGHT TRIGGER: equip\\nMENU BUTTON: back" % [boot_name, str(boot_descriptions.get(boot_name, "Original OneTouch boot design.")), "EQUIPPED" if equipped_item == selected_item else "SELECTED"]
+		_refresh_menu_cards()
+		return
 	if bundle_open:
 		var bundle_lines := ""
 		for i in range(BUNDLE_NAMES.size()):
@@ -1502,7 +1513,16 @@ func _apply_selected_item() -> void:
 		"Blue Boots": Color(0.06, 0.3, 0.9),
 		"Gold Christmas Boots": Color(0.82, 0.62, 0.12),
 		"Red Boots": Color(0.85, 0.035, 0.055),
-		"Gold Boots": Color(0.95, 0.68, 0.12)
+		"Gold Boots": Color(0.95, 0.68, 0.12),
+		"WEST HAM BOOTS": Color(0.32, 0.055, 0.12),
+		"SOUTHAMPTON BOOTS": Color(0.82, 0.82, 0.76),
+		"WOLVES BOOTS": Color(0.82, 0.52, 0.055),
+		"WEST HAM AWAY": Color(0.78, 0.84, 0.88),
+		"SAINTS AWAY": Color(0.94, 0.93, 0.86),
+		"WOLVES AWAY": Color(0.07, 0.075, 0.09),
+		"CLARET NIGHT": Color(0.22, 0.025, 0.075),
+		"GOLD NIGHT": Color(0.10, 0.085, 0.055),
+		"ICE BLUE": Color(0.18, 0.58, 0.82)
 	}
 	if kit_colors.has(item_name):
 		if avatar_torso:
@@ -1716,7 +1736,23 @@ func _handle_vr_controls(delta: float) -> void:
 				_reset_ball()
 				score_label.text = "ONE TOUCH  |  KICK-OFF\nMove with the left stick. Turn with the right stick.\nMove each controller to move its matching foot.\nSqueeze that controller's trigger while swinging to kick."
 			elif SHOP_ITEMS[selected_item] == "LOCKER":
-				selected_item = SHOP_ITEMS.find("Default Kit")
+				club_boot_open = true
+				selected_item = SHOP_ITEMS.find("WEST HAM BOOTS")
+				vr_menu_card_items = CLUB_BOOT_ITEMS + ["BACK"]
+				for i in range(vr_menu_cards.size()):
+					var locker_label := vr_menu_cards[i].get_child(0) as Label3D
+					locker_label.text = vr_menu_card_items[i] if i < vr_menu_card_items.size() else ""
+					vr_menu_cards[i].visible = i < vr_menu_card_items.size()
+				_update_menu_text()
+			elif club_boot_open and SHOP_ITEMS[selected_item] in CLUB_BOOT_ITEMS:
+				_apply_selected_item()
+			elif club_boot_open and SHOP_ITEMS[selected_item] == "BACK":
+				club_boot_open = false
+				vr_menu_card_items = HOME_MENU_ITEMS.duplicate()
+				for i in range(vr_menu_cards.size()):
+					(vr_menu_cards[i].get_child(0) as Label3D).text = vr_menu_card_items[i]
+					vr_menu_cards[i].visible = true
+				selected_item = SHOP_ITEMS.find("LOCKER")
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "SHOP":
 				bundle_open = true
