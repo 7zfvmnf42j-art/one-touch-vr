@@ -7,7 +7,7 @@ const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
 const CLUB_BOOT_ITEMS := ["WEST HAM BOOTS", "SOUTHAMPTON BOOTS", "WOLVES BOOTS", "WEST HAM AWAY", "SAINTS AWAY", "WOLVES AWAY", "CLARET NIGHT", "GOLD NIGHT", "ICE BLUE"]
 const HOME_MENU_ITEMS := ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "CAMERA"]
-const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "WEST HAM BOOTS", "SOUTHAMPTON BOOTS", "WOLVES BOOTS", "WEST HAM AWAY", "SAINTS AWAY", "WOLVES AWAY", "CLARET NIGHT", "GOLD NIGHT", "ICE BLUE", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
+const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "WEST HAM BOOTS", "SOUTHAMPTON BOOTS", "WOLVES BOOTS", "WEST HAM AWAY", "SAINTS AWAY", "WOLVES AWAY", "CLARET NIGHT", "GOLD NIGHT", "ICE BLUE", "BACK TO MENU", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -1738,7 +1738,7 @@ func _handle_vr_controls(delta: float) -> void:
 			elif SHOP_ITEMS[selected_item] == "LOCKER":
 				club_boot_open = true
 				selected_item = SHOP_ITEMS.find("WEST HAM BOOTS")
-				vr_menu_card_items = CLUB_BOOT_ITEMS + ["BACK"]
+				vr_menu_card_items = CLUB_BOOT_ITEMS + ["BACK TO MENU"]
 				for i in range(vr_menu_cards.size()):
 					var locker_label := vr_menu_cards[i].get_child(0) as Label3D
 					locker_label.text = vr_menu_card_items[i] if i < vr_menu_card_items.size() else ""
@@ -1746,7 +1746,7 @@ func _handle_vr_controls(delta: float) -> void:
 				_update_menu_text()
 			elif club_boot_open and SHOP_ITEMS[selected_item] in CLUB_BOOT_ITEMS:
 				_apply_selected_item()
-			elif club_boot_open and SHOP_ITEMS[selected_item] == "BACK":
+			elif club_boot_open and SHOP_ITEMS[selected_item] == "BACK TO MENU":
 				club_boot_open = false
 				vr_menu_card_items = HOME_MENU_ITEMS.duplicate()
 				for i in range(vr_menu_cards.size()):
