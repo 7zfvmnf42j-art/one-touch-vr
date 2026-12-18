@@ -895,20 +895,19 @@ func _build_vr_menu() -> void:
 	_build_vr_lobby_environment()
 	var panel := MeshInstance3D.new()
 	var panel_mesh := BoxMesh.new()
-	panel_mesh.size = Vector3(3.25, 4.0, 0.05)
+	panel_mesh.size = Vector3(3.45, 4.0, 0.05)
 	panel.mesh = panel_mesh
 	var panel_mat := StandardMaterial3D.new()
-	panel_mat.albedo_color = Color(0.012, 0.025, 0.045, 0.98)
+	panel_mat.albedo_color = Color(0.008, 0.018, 0.032, 0.99)
 	panel_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	panel_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	panel.material_override = panel_mat
 	vr_menu.add_child(panel)
 	for edge in [-1.0, 1.0]:
-		var trim := _box_visual_node(Vector3(0.025, 3.8, 0.018), Vector3(edge * 1.59, 0.0, -0.045), Color(0.035, 0.42, 0.82))
+		var trim := _box_visual_node(Vector3(0.025, 3.8, 0.018), Vector3(edge * 1.69, 0.0, -0.045), Color(0.025, 0.48, 0.88))
 		vr_menu.add_child(trim)
 	var header_line := _box_visual_node(Vector3(3.05, 0.018, 0.02), Vector3(0.0, 1.12, -0.055), Color(0.035, 0.42, 0.82))
 	vr_menu.add_child(header_line)
-	_build_locker_display()
 	var logo := Sprite3D.new()
 	logo.name = "OneTouchVRLogo"
 	logo.texture = load("res://one_touch_logo.svg") as Texture2D
@@ -943,7 +942,6 @@ func _build_vr_menu() -> void:
 	menu_label.shaded = false
 	menu_label.no_depth_test = true
 	vr_menu.add_child(menu_label)
-	_build_shop_preview()
 	_build_physical_menu_cards()
 	_update_menu_text()
 	menu_open = true
@@ -1108,28 +1106,28 @@ func _build_vr_lobby_environment() -> void:
 func _build_physical_menu_cards() -> void:
 	# Eight large, physical menu tiles arranged as a two-row VR control deck.
 	var card_positions := [
-		Vector3(-0.82, 0.48, -0.075), Vector3(0.82, 0.48, -0.075),
-		Vector3(-0.82, -0.08, -0.075), Vector3(0.82, -0.08, -0.075),
-		Vector3(-0.82, -0.64, -0.075), Vector3(0.82, -0.64, -0.075),
-		Vector3(-0.82, -1.20, -0.075), Vector3(0.82, -1.20, -0.075),
-		Vector3(-0.82, -1.76, -0.075), Vector3(0.82, -1.76, -0.075)
+		Vector3(-0.83, 0.43, -0.075), Vector3(0.83, 0.43, -0.075),
+		Vector3(-0.83, -0.12, -0.075), Vector3(0.83, -0.12, -0.075),
+		Vector3(-0.83, -0.67, -0.075), Vector3(0.83, -0.67, -0.075),
+		Vector3(-0.83, -1.22, -0.075), Vector3(0.83, -1.22, -0.075),
+		Vector3(-0.83, -1.77, -0.075), Vector3(0.83, -1.77, -0.075)
 	]
 	for i in range(vr_menu_card_items.size()):
 		var card := MeshInstance3D.new()
 		var card_mesh := BoxMesh.new()
-		card_mesh.size = Vector3(1.48, 0.43, 0.055)
+		card_mesh.size = Vector3(1.55, 0.45, 0.055)
 		card.mesh = card_mesh
 		card.position = card_positions[i]
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.055, 0.13, 0.22)
+		mat.albedo_color = Color(0.025, 0.085, 0.15)
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		card.material_override = mat
 		vr_menu.add_child(card)
 		var text_label := Label3D.new()
 		text_label.text = vr_menu_card_items[i]
-		text_label.font_size = 31
-		text_label.pixel_size = 0.00165
-		text_label.position = Vector3(-0.68, -0.105, -0.036)
+		text_label.font_size = 34
+		text_label.pixel_size = 0.00155
+		text_label.position = Vector3(-0.72, -0.11, -0.036)
 		text_label.modulate = Color(0.96, 0.98, 1.0)
 		card.add_child(text_label)
 		vr_menu_cards.append(card)
@@ -1194,15 +1192,15 @@ func _update_vr_menu_pointer() -> void:
 		vr_menu_pointer_beam.basis = Basis(Quaternion(Vector3.UP, beam_vector.normalized()))
 		vr_menu_pointer_beam.scale = Vector3.ONE * Vector3(1.0, beam_length, 1.0)
 	var card_positions := [
-		Vector3(-0.82, 0.48, 0), Vector3(0.82, 0.48, 0),
-		Vector3(-0.82, -0.08, 0), Vector3(0.82, -0.08, 0),
-		Vector3(-0.82, -0.64, 0), Vector3(0.82, -0.64, 0),
-		Vector3(-0.82, -1.20, 0), Vector3(0.82, -1.20, 0),
-		Vector3(-0.82, -1.76, 0), Vector3(0.82, -1.76, 0)
+		Vector3(-0.83, 0.43, 0), Vector3(0.83, 0.43, 0),
+		Vector3(-0.83, -0.12, 0), Vector3(0.83, -0.12, 0),
+		Vector3(-0.83, -0.67, 0), Vector3(0.83, -0.67, 0),
+		Vector3(-0.83, -1.22, 0), Vector3(0.83, -1.22, 0),
+		Vector3(-0.83, -1.77, 0), Vector3(0.83, -1.77, 0)
 	]
 	for i in range(card_positions.size()):
 		var p: Vector3 = card_positions[i]
-		var over := panel_hit and absf(hit.x - p.x) <= 0.74 and absf(hit.y - p.y) <= 0.21
+		var over := panel_hit and absf(hit.x - p.x) <= 0.775 and absf(hit.y - p.y) <= 0.225
 		if over and vr_menu_cards[i].visible:
 			pointer_hovered_item = i
 			if map_select_open:
@@ -1455,7 +1453,7 @@ func _refresh_menu_cards() -> void:
 			continue
 		var is_active := i == active_card
 		var is_hovered := i == pointer_hovered_item
-		material.albedo_color = Color(0.035, 0.42, 0.68) if is_hovered else (Color(0.025, 0.30, 0.48) if is_active else Color(0.055, 0.13, 0.22))
+		material.albedo_color = Color(0.035, 0.48, 0.78) if is_hovered else (Color(0.025, 0.34, 0.56) if is_active else Color(0.025, 0.085, 0.15))
 		material.emission_enabled = is_active or is_hovered
 		material.emission = Color(0.02, 0.18, 0.30) if is_active or is_hovered else Color.BLACK
 
