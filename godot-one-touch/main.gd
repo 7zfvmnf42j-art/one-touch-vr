@@ -6,8 +6,8 @@ const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
 const CLUB_BOOT_ITEMS := ["WEST HAM BOOTS", "SOUTHAMPTON BOOTS", "WOLVES BOOTS", "WEST HAM AWAY", "SAINTS AWAY", "WOLVES AWAY", "CLARET NIGHT", "GOLD NIGHT", "ICE BLUE"]
-const HOME_MENU_ITEMS := ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "CAMERA"]
-const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "WEST HAM BOOTS", "SOUTHAMPTON BOOTS", "WOLVES BOOTS", "WEST HAM AWAY", "SAINTS AWAY", "WOLVES AWAY", "CLARET NIGHT", "GOLD NIGHT", "ICE BLUE", "BACK TO MENU", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
+const HOME_MENU_ITEMS := ["SOLO", "MULTIPLAYER", "MAP SELECT", "TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "BADGES", "CAMERA"]
+const SHOP_ITEMS := ["SOLO", "MULTIPLAYER", "MAP SELECT", "TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "BADGES", "CAMERA", "PLAY", "PLAY TRAINING", "CC BADGES", "ONE TOUCH RADIO", "BUNDLES", "TUTORIAL", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "WEST HAM BOOTS", "SOUTHAMPTON BOOTS", "WOLVES BOOTS", "WEST HAM AWAY", "SAINTS AWAY", "WOLVES AWAY", "CLARET NIGHT", "GOLD NIGHT", "ICE BLUE", "BACK TO MENU", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -82,7 +82,7 @@ var vr_menu_cards: Array[MeshInstance3D] = []
 var vr_menu_pointer: MeshInstance3D
 var vr_menu_pointer_beam: MeshInstance3D
 var pointer_hovered_item := -1
-var vr_menu_card_items := ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "CAMERA"]
+var vr_menu_card_items := HOME_MENU_ITEMS.duplicate()
 var club_boot_open := false
 var multiplayer_open := false
 var multiplayer_selected := 0
@@ -1607,7 +1607,7 @@ func _handle_vr_controls(delta: float) -> void:
 			if map_select_open:
 				var chosen_map_item: String = MAP_MENU_ITEMS[map_selected]
 				map_select_open = false
-				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "CAMERA"]
+				vr_menu_card_items = HOME_MENU_ITEMS.duplicate()
 				for i in range(vr_menu_cards.size()):
 					(vr_menu_cards[i].get_child(0) as Label3D).text = vr_menu_card_items[i]
 					vr_menu_cards[i].visible = true
@@ -1729,7 +1729,7 @@ func _handle_vr_controls(delta: float) -> void:
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "TAKE PHOTO" or SHOP_ITEMS[selected_item] == "CAMERA":
 				_capture_photo()
-			elif SHOP_ITEMS[selected_item] == "PLAY":
+			elif SHOP_ITEMS[selected_item] == "SOLO" or SHOP_ITEMS[selected_item] == "PLAY":
 				menu_open = false
 				vr_menu.visible = false
 				match_time = 180.0
@@ -1775,10 +1775,15 @@ func _handle_vr_controls(delta: float) -> void:
 					map_card_label.text = vr_menu_card_items[i]
 					vr_menu_cards[i].visible = i < MAP_MENU_ITEMS.size()
 				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "TUTORIAL":
-				tutorial_step = 0
+			elif SHOP_ITEMS[selected_item] == "BADGES" or SHOP_ITEMS[selected_item] == "TUTORIAL":
+				if SHOP_ITEMS[selected_item] == "BADGES":
+					cc_badges_open = true
+				else:
+					tutorial_step = 0
 				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "PLAY TRAINING" or SHOP_ITEMS[selected_item] == "START TRAINING":
+			elif false:
+				pass
+			elif SHOP_ITEMS[selected_item] == "TRAINING" or SHOP_ITEMS[selected_item] == "PLAY TRAINING" or SHOP_ITEMS[selected_item] == "START TRAINING":
 				menu_open = false
 				vr_menu.visible = false
 				score_label.text = "ONE TOUCH  |  TRAINING\nGOALS: %d\nMove: left stick  |  Turn: right stick\nSqueeze trigger and swing foot to kick.\nPress A or B to open the menu." % score
