@@ -1355,7 +1355,7 @@ func _update_menu_text() -> void:
 		var boot_descriptions := {"WEST HAM BOOTS": "Claret leather, sky-blue panels and a tiny crossed-hammers detail.", "SOUTHAMPTON BOOTS": "Red-and-white panels with a small rose detail hidden on the heel.", "WOLVES BOOTS": "Black and old-gold finish with a subtle geometric wolf-track pattern.", "WEST HAM AWAY": "A pale away colourway with claret stitching and blue heel tab.", "SAINTS AWAY": "White upper, red sole and a tiny rose hidden inside the tongue.", "WOLVES AWAY": "Gold upper, black heel and a small paw-mark detail.", "CLARET NIGHT": "Deep claret upper with low-key blue detailing.", "GOLD NIGHT": "Black upper with muted gold trim.", "ICE BLUE": "Frosted blue upper with white stitching."}
 		menu_label.position = Vector3(-1.43, 0.91, -0.11)
 		menu_label.font_size = 25
-		menu_label.text = "ONE TOUCH  |  BOOT LOCKER\\n\\n%s\\n\\n%s\\n\\n%s\\n\\nLEFT STICK: browse\\nRIGHT TRIGGER: equip\\nMENU BUTTON: back" % [boot_name, str(boot_descriptions.get(boot_name, "Original OneTouch boot design.")), "EQUIPPED" if equipped_item == selected_item else "SELECTED"]
+		menu_label.text = "ONE TOUCH  |  BOOT LOCKER\n\n%s\n\n%s\n\n%s\n\nLEFT STICK: browse\nRIGHT TRIGGER: equip\nMENU BUTTON: back" % [boot_name, str(boot_descriptions.get(boot_name, "Original OneTouch boot design.")), "EQUIPPED" if equipped_item == selected_item else "SELECTED"]
 		_refresh_menu_cards()
 		return
 	if bundle_open:
