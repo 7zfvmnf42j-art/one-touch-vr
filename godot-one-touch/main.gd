@@ -1751,18 +1751,36 @@ func _handle_vr_controls(delta: float) -> void:
 		trigger_was_pressed = trigger_pressed
 		return
 	trigger_was_pressed = trigger_pressed
+	# Left stick moves; right stick turns. Ignore controller drift.
+	var move_input := stick
+	if move_input.length() < 0.18:
+		move_input = Vector2.ZERO
+	elif move_input.length() > 1.0:
+		move_input = move_input.normalized()
+
+	# Turn around the headset's floor position rather than the XR origin's
+	# fixed start point. This prevents unwanted sideways movement while turning.
+	var turn_amount := 0.0
 	if snap_turn:
 		snap_turn_cooldown = maxf(0.0, snap_turn_cooldown - delta)
 		if absf(turn_stick.x) > 0.72 and snap_turn_cooldown <= 0.0:
-			xr_origin.rotate_y(-signf(turn_stick.x) * deg_to_rad(45.0))
+			turn_amount = -signf(turn_stick.x) * deg_to_rad(45.0)
 			snap_turn_cooldown = 0.28
 	else:
-		xr_origin.rotate_y(-turn_stick.x * TURN_SPEED * delta)
-	# OpenXR thumbstick Y is positive when pushed forward. Keep that sign here:
-	# negating it made forward input walk backwards and backward input walk forwards.
-	var input_dir := Vector3(stick.x, 0.0, stick.y)
-	if input_dir.length() > 1.0:
-		input_dir = input_dir.normalized()
+		var turn_axis := turn_stick.x
+		if absf(turn_axis) < 0.18:
+			turn_axis = 0.0
+		turn_amount = -turn_axis * TURN_SPEED * delta
+	if absf(turn_amount) > 0.000001:
+		var head_position_before_turn := xr_camera.global_position
+		xr_origin.rotate_y(turn_amount)
+		var head_position_after_turn := xr_camera.global_position
+		var keep_head_position := head_position_before_turn - head_position_after_turn
+		keep_head_position.y = 0.0
+		xr_origin.global_position += keep_head_position
+
+	# OpenXR thumbstick Y is positive when pushed forward. Preserve analog speed.
+	var input_dir := Vector3(move_input.x, 0.0, move_input.y)
 	var head_basis := xr_camera.global_transform.basis
 	var forward := -head_basis.z
 	forward.y = 0.0
@@ -1772,7 +1790,7 @@ func _handle_vr_controls(delta: float) -> void:
 	right = right.normalized()
 	var move_dir := right * input_dir.x + forward * input_dir.z
 	if move_dir.length() > 0.01:
-		xr_origin.global_position += move_dir.normalized() * MOVE_SPEED * delta
+		xr_origin.global_position += move_dir * MOVE_SPEED * delta
 	_update_avatar_attachment()
 
 func _update_avatar_attachment() -> void:
