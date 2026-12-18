@@ -536,10 +536,11 @@ func _build_stadium() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.12
+	env.tonemap_exposure = 1.08
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.72, 0.78, 0.85)
-	env.ambient_light_energy = 0.8
+	env.ambient_light_energy = 0.72
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
 	world_env.environment = env
 	add_child(world_env)
 	var sun := DirectionalLight3D.new()
@@ -2246,7 +2247,19 @@ func _add_box_visual(parent: Node3D, size: Vector3, tint: Color) -> void:
 	mesh_instance.mesh = mesh
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
-	mat.roughness = 0.82
+	mat.roughness = 0.9
+	mat.metallic = 0.0
+	if parent.name == "Pitch":
+		# Subtle procedural turf variation adds texture without a large texture asset.
+		var turf_noise := FastNoiseLite.new()
+		turf_noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+		turf_noise.frequency = 0.42
+		var turf_texture := NoiseTexture2D.new()
+		turf_texture.width = 256
+		turf_texture.height = 256
+		turf_texture.noise = turf_noise
+		mat.albedo_texture = turf_texture
+		mat.uv1_scale = Vector3(7.0, 7.0, 7.0)
 	mesh_instance.material_override = mat
 	parent.add_child(mesh_instance)
 
