@@ -954,61 +954,75 @@ func _build_vr_menu() -> void:
 
 
 func _build_halftime_boot(controller: XRController3D) -> MeshInstance3D:
-	# A controller-tracked boot with a rounded upper, shaped toe, heel,
-	# visible laces and lightweight studs. The whole boot follows its controller.
+	# Original lightweight boot silhouette: layered upper, toe guard, heel,
+	# lace bridge, side panels and moulded studs, all attached to the tracker.
 	var boot_root := Node3D.new()
 	boot_root.name = "TrackedVirtualBoot"
 	boot_root.position = Vector3(0.0, -0.72, -0.12)
 	controller.add_child(boot_root)
-	var boot_material := _make_boot_material(Color(0.035, 0.045, 0.06))
+	var upper_material := _make_boot_material(Color(0.035, 0.045, 0.06))
 	var upper := MeshInstance3D.new()
 	var upper_mesh := CapsuleMesh.new()
 	upper_mesh.radius = 0.078
-	upper_mesh.height = 0.30
+	upper_mesh.height = 0.31
 	upper.mesh = upper_mesh
 	upper.rotation_degrees.x = 90.0
-	upper.position = Vector3(0.0, 0.005, -0.035)
-	upper.material_override = boot_material
+	upper.position = Vector3(0.0, 0.006, -0.035)
+	upper.material_override = upper_material
 	boot_root.add_child(upper)
-	var toe := MeshInstance3D.new()
+	var toe_guard := MeshInstance3D.new()
 	var toe_mesh := SphereMesh.new()
-	toe_mesh.radius = 0.083
-	toe_mesh.height = 0.12
-	toe.mesh = toe_mesh
-	toe.scale = Vector3(1.0, 0.72, 1.15)
-	toe.position = Vector3(0.0, -0.005, -0.145)
-	toe.material_override = boot_material
-	boot_root.add_child(toe)
+	toe_mesh.radius = 0.081
+	toe_mesh.height = 0.115
+	toe_guard.mesh = toe_mesh
+	toe_guard.scale = Vector3(1.0, 0.70, 1.18)
+	toe_guard.position = Vector3(0.0, -0.002, -0.148)
+	toe_guard.material_override = upper_material
+	boot_root.add_child(toe_guard)
 	var heel := MeshInstance3D.new()
 	var heel_mesh := SphereMesh.new()
-	heel_mesh.radius = 0.067
+	heel_mesh.radius = 0.064
 	heel_mesh.height = 0.12
 	heel.mesh = heel_mesh
-	heel.scale = Vector3(1.0, 0.85, 0.9)
-	heel.position = Vector3(0.0, 0.0, 0.095)
-	heel.material_override = boot_material
+	heel.scale = Vector3(1.0, 0.84, 0.92)
+	heel.position = Vector3(0.0, 0.0, 0.098)
+	heel.material_override = upper_material
 	boot_root.add_child(heel)
-	for lace_index in range(4):
-		var lace := _box_visual_node(Vector3(0.075, 0.008, 0.012), Vector3(0.0, 0.067, -0.105 + float(lace_index) * 0.04), Color(0.82, 0.85, 0.88))
-		boot_root.add_child(lace)
 	var sole := MeshInstance3D.new()
 	var sole_mesh := BoxMesh.new()
-	sole_mesh.size = Vector3(0.18, 0.035, 0.31)
+	sole_mesh.size = Vector3(0.176, 0.032, 0.315)
 	sole.mesh = sole_mesh
-	sole.position = Vector3(0.0, -0.065, -0.035)
-	sole.material_override = _make_boot_material(Color(0.10, 0.11, 0.13))
+	sole.position = Vector3(0.0, -0.064, -0.035)
+	sole.material_override = _make_boot_material(Color(0.075, 0.085, 0.10))
 	boot_root.add_child(sole)
-	for stud_index in range(5):
-		var stud := MeshInstance3D.new()
-		var stud_mesh := CylinderMesh.new()
-		stud_mesh.top_radius = 0.009
-		stud_mesh.bottom_radius = 0.014
-		stud_mesh.height = 0.025
-		stud_mesh.radial_segments = 8
-		stud.mesh = stud_mesh
-		stud.position = Vector3(0.0 if stud_index % 2 == 0 else 0.045, -0.091, -0.13 + float(stud_index) * 0.052)
-		stud.material_override = _make_boot_material(Color(0.035, 0.04, 0.05))
-		boot_root.add_child(stud)
+	for side in [-1.0, 1.0]:
+		var side_panel := MeshInstance3D.new()
+		var panel_mesh := BoxMesh.new()
+		panel_mesh.size = Vector3(0.012, 0.052, 0.19)
+		side_panel.mesh = panel_mesh
+		side_panel.position = Vector3(side * 0.073, 0.018, -0.035)
+		side_panel.material_override = _make_boot_material(Color(0.78, 0.80, 0.84))
+		boot_root.add_child(side_panel)
+	for lace_index in range(5):
+		var lace := MeshInstance3D.new()
+		var lace_mesh := BoxMesh.new()
+		lace_mesh.size = Vector3(0.072, 0.007, 0.012)
+		lace.mesh = lace_mesh
+		lace.position = Vector3(0.0, 0.068, -0.112 + float(lace_index) * 0.036)
+		lace.material_override = _make_boot_material(Color(0.88, 0.90, 0.93))
+		boot_root.add_child(lace)
+	for stud_index in range(6):
+		for side in [-1.0, 1.0]:
+			var stud := MeshInstance3D.new()
+			var stud_mesh := CylinderMesh.new()
+			stud_mesh.top_radius = 0.008
+			stud_mesh.bottom_radius = 0.012
+			stud_mesh.height = 0.022
+			stud_mesh.radial_segments = 8
+			stud.mesh = stud_mesh
+			stud.position = Vector3(side * 0.045, -0.086, -0.145 + float(stud_index) * 0.043)
+			stud.material_override = _make_boot_material(Color(0.025, 0.03, 0.04))
+			boot_root.add_child(stud)
 	return upper
 
 func _build_loading_screen() -> void:
@@ -1495,6 +1509,20 @@ func _box_visual_node(size: Vector3, at: Vector3, tint: Color) -> MeshInstance3D
 	visual.material_override = mat
 	return visual
 
+func _set_boot_colour(boot: MeshInstance3D, colour: Color) -> void:
+	if boot == null:
+		return
+	var boot_root := boot.get_parent()
+	if boot_root == null:
+		return
+	for child in boot_root.get_children():
+		if child is MeshInstance3D and child.name not in ["BootSole", "BootStud"]:
+			var material := child.material_override as StandardMaterial3D
+			if material:
+				material.albedo_color = colour
+				material.roughness = 0.34
+				material.metallic = 0.08
+
 func _apply_selected_item() -> void:
 	var item_name: String = SHOP_ITEMS[selected_item]
 	if item_name in ["PLAYER PROFILE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "START TRAINING", "PLAY TRAINING", "MULTIPLAYER", "CC BADGES", "VERIFIED BADGE"]:
@@ -1534,8 +1562,7 @@ func _apply_selected_item() -> void:
 	elif boot_colors.has(item_name):
 		for foot in [left_foot_visual, right_foot_visual]:
 			if foot:
-				var boot_mat := foot.material_override as StandardMaterial3D
-				boot_mat.albedo_color = boot_colors[item_name]
+				_set_boot_colour(foot, boot_colors[item_name])
 	elif item_name == "White Socks" or item_name == "Black Socks":
 		var sock_colour := Color(0.94, 0.94, 0.9) if item_name == "White Socks" else Color(0.035, 0.04, 0.055)
 		for sock in [left_leg, right_leg]:
@@ -1897,8 +1924,8 @@ func _build_ball() -> void:
 	ball.mass = 0.43
 	# A little air resistance and stronger spin damping help it settle
 	# naturally instead of rolling endlessly across the pitch.
-	ball.linear_damp = 0.18
-	ball.angular_damp = 0.62 # Extra spin damping keeps the HALFTIME-style ball from rolling on too long.
+	ball.linear_damp = 0.10
+	ball.angular_damp = 0.22 # Preserve useful spin while damping endless idle rotation.
 	ball.gravity_scale = 1.0
 	ball.continuous_cd = true
 	var shape := SphereShape3D.new()
@@ -1939,8 +1966,8 @@ func _build_ball() -> void:
 	add_child(ball)
 	var physics := PhysicsMaterial.new()
 	# More grip and a moderate rebound: controlled touches, not a sticky ball.
-	physics.bounce = 0.32
-	physics.friction = 0.72
+	physics.bounce = 0.38
+	physics.friction = 0.58
 	ball.physics_material_override = physics
 
 func _create_pentagon_patch() -> ArrayMesh:
@@ -2259,6 +2286,10 @@ func _kick_from_foot(foot: MeshInstance3D, previous: Vector3, controller: XRCont
 		power_multiplier = 1.3
 	var impulse_strength := clampf(foot_speed * ball.mass * 2.2 * power_multiplier, 0.8, 7.5)
 	var kick_direction := foot_velocity.normalized()
+	# A clean forward swing adds a small natural lift; vertical controller motion is preserved.
+	if absf(kick_direction.y) < 0.42:
+		kick_direction.y = maxf(kick_direction.y, 0.12)
+		kick_direction = kick_direction.normalized()
 	ball.sleeping = false
 	var kick_impulse := kick_direction * impulse_strength
 	ball.apply_central_impulse(kick_impulse)
