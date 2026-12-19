@@ -993,6 +993,16 @@ func _build_halftime_boot(controller: XRController3D) -> Node3D:
 	sole.position = Vector3(0.0, -0.065, -0.035)
 	sole.material_override = _make_boot_material(Color(0.10, 0.11, 0.13))
 	boot_root.add_child(sole)
+	# Contrasting side detailing gives the tracked boot a cleaner football-boot silhouette.
+	var side_trim_material := _make_boot_material(Color(0.06, 0.48, 0.92))
+	for side in [-1.0, 1.0]:
+		var side_trim := MeshInstance3D.new()
+		var side_trim_mesh := BoxMesh.new()
+		side_trim_mesh.size = Vector3(0.012, 0.018, 0.19)
+		side_trim.mesh = side_trim_mesh
+		side_trim.position = Vector3(side * 0.076, 0.018, -0.045)
+		side_trim.material_override = side_trim_material
+		boot_root.add_child(side_trim)
 	for stud_index in range(5):
 		var stud := MeshInstance3D.new()
 		var stud_mesh := CylinderMesh.new()
@@ -1119,10 +1129,12 @@ func _build_physical_menu_cards() -> void:
 		card.mesh = card_mesh
 		card.position = card_positions[i]
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.025, 0.085, 0.15)
+		mat.albedo_color = Color(0.018, 0.055, 0.095)
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		card.material_override = mat
 		vr_menu.add_child(card)
+		var card_accent := _box_visual_node(Vector3(0.025, 0.34, 0.018), Vector3(-0.735, 0.0, -0.039), Color(0.035, 0.48, 0.88))
+		card.add_child(card_accent)
 		var text_label := Label3D.new()
 		text_label.text = vr_menu_card_items[i]
 		text_label.font_size = 34
@@ -1878,7 +1890,7 @@ func _build_ball() -> void:
 	# A little air resistance and stronger spin damping help it settle
 	# naturally instead of rolling endlessly across the pitch.
 	ball.linear_damp = 0.18
-	ball.angular_damp = 0.62 # Extra spin damping keeps the HALFTIME-style ball from rolling on too long.
+	ball.angular_damp = 0.42 # Retain visible shot spin while still settling naturally.
 	ball.gravity_scale = 1.0
 	ball.continuous_cd = true
 	var shape := SphereShape3D.new()
@@ -1919,8 +1931,8 @@ func _build_ball() -> void:
 	add_child(ball)
 	var physics := PhysicsMaterial.new()
 	# More grip and a moderate rebound: controlled touches, not a sticky ball.
-	physics.bounce = 0.32
-	physics.friction = 0.72
+	physics.bounce = 0.36
+	physics.friction = 0.78
 	ball.physics_material_override = physics
 
 func _create_pentagon_patch() -> ArrayMesh:
@@ -2229,7 +2241,8 @@ func _kick_from_foot(foot: Node3D, previous: Vector3, controller: XRController3D
 	# Test the swept path as well as the current position so a fast boot cannot
 	# pass through the ball between physics ticks without registering contact.
 	var closest_point := Geometry3D.get_closest_point_to_segment(ball.global_position, previous, current)
-	var contact_distance := closest_point.distance_to(ball.global_position)
+	var contact_offset_world := closest_point - ball.global_position
+	var contact_distance := contact_offset_world.length()
 	if contact_distance > 0.31:
 		return false
 	# The boot swing supplies the kick direction and power. Squeezing the
@@ -2241,7 +2254,11 @@ func _kick_from_foot(foot: Node3D, previous: Vector3, controller: XRController3D
 	var kick_direction := foot_velocity.normalized()
 	ball.sleeping = false
 	var kick_impulse := kick_direction * impulse_strength
-	ball.apply_central_impulse(kick_impulse)
+	# An off-centre boot strike naturally transfers spin to the ball.
+	# Keep the contact offset in the ball's local space for RigidBody3D.
+	var local_contact_offset := ball.global_basis.inverse() * contact_offset_world
+	ball.apply_impulse(kick_impulse, local_contact_offset)
+	ball.angular_velocity = ball.angular_velocity.limit_length(38.0)
 	# Clients predict their own kick locally, then tell the room host to apply
 	# the same bounded impulse to the authoritative shared ball.
 	if not online_room_id.is_empty() and online_ws_joined and not online_room_host:
