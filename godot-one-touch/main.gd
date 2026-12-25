@@ -1,5 +1,7 @@
 extends Node3D
 
+const FOOTBALL_PHYSICS := preload("res://systems/football_physics.gd")
+
 const FIELD_LENGTH := 30.0 # Christmas event build validation
 const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
@@ -1885,14 +1887,9 @@ func _build_ball() -> void:
 	ball = RigidBody3D.new()
 	ball.name = "Football"
 	ball.position = BALL_START
-	# Regulation size-5 style ball: approximately 22 cm across and 430 g.
-	ball.mass = 0.43
-	# A little air resistance and stronger spin damping help it settle
-	# naturally instead of rolling endlessly across the pitch.
-	ball.linear_damp = 0.18
-	ball.angular_damp = 0.42 # Retain visible shot spin while still settling naturally.
-	ball.gravity_scale = 1.0
-	ball.continuous_cd = true
+	# Shared tuning lives in systems/football_physics.gd so it can be
+	# adjusted without touching the XR controller and boot rig.
+	FOOTBALL_PHYSICS.configure_ball(ball)
 	var shape := SphereShape3D.new()
 	shape.radius = 0.11
 	var collision := CollisionShape3D.new()
@@ -1929,11 +1926,6 @@ func _build_ball() -> void:
 		patch.quaternion = Quaternion(Vector3.FORWARD, normal)
 		visual.add_child(patch)
 	add_child(ball)
-	var physics := PhysicsMaterial.new()
-	# More grip and a moderate rebound: controlled touches, not a sticky ball.
-	physics.bounce = 0.36
-	physics.friction = 0.78
-	ball.physics_material_override = physics
 
 func _create_pentagon_patch() -> ArrayMesh:
 	var vertices := PackedVector3Array()
@@ -2247,18 +2239,12 @@ func _kick_from_foot(foot: Node3D, previous: Vector3, controller: XRController3D
 		return false
 	# The boot swing supplies the kick direction and power. Squeezing the
 	# trigger adds a deliberate power boost, but is no longer required to kick.
-	var power_multiplier := 1.0
-	if controller.is_button_pressed(&"trigger_click"):
-		power_multiplier = 1.3
-	var impulse_strength := clampf(foot_speed * ball.mass * 2.2 * power_multiplier, 0.8, 7.5)
-	var kick_direction := foot_velocity.normalized()
-	ball.sleeping = false
-	var kick_impulse := kick_direction * impulse_strength
-	# An off-centre boot strike naturally transfers spin to the ball.
-	# Keep the contact offset in the ball's local space for RigidBody3D.
-	var local_contact_offset := ball.global_basis.inverse() * contact_offset_world
-	ball.apply_impulse(kick_impulse, local_contact_offset)
-	ball.angular_velocity = ball.angular_velocity.limit_length(38.0)
+	var trigger_boost := controller.is_button_pressed(&"trigger_click")
+	var kick_impulse := FOOTBALL_PHYSICS.calculate_kick_impulse(foot_velocity, ball.mass, trigger_boost)
+	if kick_impulse.length_squared() <= 0.000001:
+		return false
+	# Off-centre strikes transfer spin through the contact offset.
+	FOOTBALL_PHYSICS.apply_kick(ball, kick_impulse, contact_offset_world)
 	# Clients predict their own kick locally, then tell the room host to apply
 	# the same bounded impulse to the authoritative shared ball.
 	if not online_room_id.is_empty() and online_ws_joined and not online_room_host:
