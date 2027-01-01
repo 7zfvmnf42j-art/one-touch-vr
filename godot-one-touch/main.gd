@@ -5,6 +5,8 @@ const FIELD_WIDTH := 20.0
 const BALL_START := Vector3(0.0, 0.09, 5.0)
 const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
+const MAGNUS_COEFFICIENT := 0.0045 # Curving force from ball spin.
+const MAX_MAGNUS_ACCELERATION := 3.5 # Keep VR shots controllable and stable.
 const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
 
 var ball: RigidBody3D
@@ -2135,6 +2137,7 @@ func _reset_ball() -> void:
 func _physics_process(delta: float) -> void:
 	if ball == null:
 		return
+	_apply_ball_aerodynamics()
 	left_kick_cooldown = maxf(0.0, left_kick_cooldown - delta)
 	right_kick_cooldown = maxf(0.0, right_kick_cooldown - delta)
 	# Do not let menu-selection presses kick the ball. A short cooldown also
@@ -2225,6 +2228,23 @@ func _add_pitch_line(at: Vector3, size: Vector3) -> void:
 	mat.albedo_color = Color(0.88, 0.92, 0.82)
 	line.material_override = mat
 	add_child(line)
+func _apply_ball_aerodynamics() -> void:
+	# Add a bounded Magnus force so a spinning shot bends through the air.
+	# Godot's angular_velocity is in world space, so this cross product also
+	# works when the player turns or strikes the ball from different angles.
+	if ball == null or ball.sleeping:
+		return
+	var velocity := ball.linear_velocity
+	var speed := velocity.length()
+	if speed < 1.0:
+		return
+	var spin := ball.angular_velocity
+	if spin.length_squared() < 4.0:
+		return
+	var magnus_acceleration := spin.cross(velocity) * MAGNUS_COEFFICIENT
+	magnus_acceleration = magnus_acceleration.limit_length(MAX_MAGNUS_ACCELERATION)
+	ball.apply_central_force(magnus_acceleration * ball.mass)
+
 func _kick_from_foot(foot: Node3D, previous: Vector3, controller: XRController3D, cooldown: float, delta: float) -> bool:
 	if foot == null or controller == null or cooldown > 0.0 or delta <= 0.0:
 		return false
