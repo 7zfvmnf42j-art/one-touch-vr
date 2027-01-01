@@ -1,50 +1,66 @@
 # One Touch CC Bot
 
-A Discord bot for the One Touch VR creator programme.
+Discord bot for One Touch VR's Content Creator programme.
 
-## Features
-- `/apply`: private application form (platform, channel, followers, content plan, reason)
-- `/status`: applicant checks their latest application
-- `/cchelp`: explains the programme
-- Staff-only Approve / Reject buttons in the review channel
-- Approved applicants receive the configured One Touch CC role
-- SQLite application records and optional decision log
+## Commands
+- /apply — submit a private application.
+- /status — check the latest application and submitted view count.
+- /badges — show CC badge requirements.
+- /cchelp — explain the creator programme.
 
-Applications are always reviewed by authorised staff. The bot never auto-approves applicants.
+## CC badge requirements
+Views mean **total lifetime views across all videos combined**. They are not an average and are not limited to a recent period.
 
-## Required Discord setup
-1. Create an application in the Discord Developer Portal and add a Bot user.
-2. Enable the **Server Members Intent** for role assignment.
-3. Invite the bot to your One Touch VR server with these scopes: `bot`, `applications.commands`.
-4. Give it only the permissions it needs: View Channels, Send Messages, Embed Links, Read Message History, Use Application Commands, and Manage Roles.
-5. Move the bot's role above the `One Touch CC` role in Server Settings → Roles.
-6. Create a private staff review channel and a private staff role. Create the `One Touch CC` role.
-7. Copy the IDs for the server, bot application, application channel, staff role(s), and CC role. Enable Developer Mode in Discord to copy IDs.
+| Badge | All-time views |
+|---|---:|
+| Bronze CC | 2,500 |
+| Silver CC | 5,000 |
+| Platinum CC | 10,000 |
+| Diamond CC | 20,000 |
+| Sapphire CC | 35,000 |
+| Emerald CC | 50,000 |
+
+Verified Creator requires at least 1,000 followers and staff approval.
+
+The bot displays the view-based level matching the applicant's submitted lifetime views. It never auto-approves an applicant. Staff review every application and decide whether to approve or reject it.
+
+## Staff review
+Staff-only Approve / Reject buttons appear in the configured review channel. On approval, the bot adds the main CC role. It can also add the matching tier role and Verified Creator role if those role IDs are configured.
+
+The bot checks staff membership against configured staff role IDs. Review decisions are stored in SQLite. Existing databases are migrated in place; previous applications are retained.
+
+## Setup
+1. Create a bot application in the Discord Developer Portal.
+2. Enable Server Members Intent.
+3. Invite the bot with bot and applications.commands scopes.
+4. Give it View Channels, Send Messages, Embed Links, Read Message History, Use Application Commands and Manage Roles.
+5. Put the bot's role above the CC and badge roles.
+6. Create the private review channel, staff role(s), and One Touch CC role.
+7. Set the environment variables below on your hosting service.
 
 ## Environment variables
-Copy `.env.example` to `.env` locally or enter the values as private environment variables on your host:
-- `DISCORD_TOKEN`: bot token (secret; never share or commit it)
-- `DISCORD_CLIENT_ID`: application ID
-- `DISCORD_GUILD_ID`: One Touch VR server ID
-- `STAFF_ROLE_IDS`: comma-separated staff role IDs
-- `CC_ROLE_ID`: role ID granted on approval
-- `APPLICATION_CHANNEL_ID`: private staff review channel ID
-- `LOG_CHANNEL_ID`: optional staff log channel ID
-- `DB_PATH`: optional path to persistent SQLite database file
-
-Never paste a bot token into chat, screenshots, GitHub files, or public channels. If it is exposed, reset it immediately in the Developer Portal.
+- DISCORD_TOKEN — secret bot token. Never commit or share it.
+- DISCORD_CLIENT_ID — Discord application ID.
+- DISCORD_GUILD_ID — One Touch server ID.
+- STAFF_ROLE_IDS — comma-separated authorised staff role IDs.
+- CC_ROLE_ID — role granted to approved creators.
+- APPLICATION_CHANNEL_ID — private staff review channel.
+- LOG_CHANNEL_ID — optional decision log channel.
+- CC_BADGE_ROLE_IDS — optional comma-separated TIER:ROLE_ID pairs, e.g. BRONZE:123,SILVER:456.
+- VERIFIED_CREATOR_ROLE_ID — optional role for approved applicants with at least 1,000 followers.
+- DB_PATH — optional path for the persistent SQLite database.
 
 ## Run
-Requires Node.js 20+:
-```bash
-npm install
-npm run register
-npm start
-```
+Requires Node.js 20+ and persistent disk storage.
 
-Keep the process running on a host that supports persistent background Node.js services and persistent disk storage. Do not use a temporary filesystem for the SQLite database, or applications may be lost on restart.
+    npm install
+    npm run register
+    npm start
+
+Do not use an ephemeral filesystem for SQLite, or applications may be lost after a restart.
 
 ## Important
-- This folder is separate from the One Touch VR game code.
-- The bot source is prepared, but it is not online until a Discord application is created, environment variables are configured, commands are registered, and the process is deployed.
-- Review applicant content respectfully. Follower counts are self-reported and should not be the only acceptance criterion.
+- This Discord bot is separate from the native Quest game.
+- It is not online until a Discord app is configured, environment variables are set, commands are registered and the process is deployed.
+- Follower and view counts are applicant-submitted information. Staff should check the supplied public video links before approving.
+- Never paste a bot token into chat, screenshots, GitHub or public channels. If exposed, reset it in the Developer Portal.
