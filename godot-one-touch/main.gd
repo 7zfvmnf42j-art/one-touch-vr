@@ -546,6 +546,7 @@ func _build_stadium() -> void:
 	_build_floodlights()
 	_build_goal(Vector3(0, 0, -FIELD_LENGTH / 2.0 + 0.65))
 	_build_goal(Vector3(0, 0, FIELD_LENGTH / 2.0 - 0.65))
+	_build_corner_flags()
 	var world_env := WorldEnvironment.new()
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -562,6 +563,48 @@ func _build_stadium() -> void:
 	sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 35.0
 	add_child(sun)
+
+
+func _build_corner_flags() -> void:
+	# Four matchday corner flags add scale and colour without heavy geometry.
+	var pole_material := StandardMaterial3D.new()
+	pole_material.albedo_color = Color(0.88, 0.90, 0.92)
+	pole_material.metallic = 0.35
+	pole_material.roughness = 0.32
+	var blue_flag := StandardMaterial3D.new()
+	blue_flag.albedo_color = Color(0.04, 0.22, 0.78)
+	var red_flag := StandardMaterial3D.new()
+	red_flag.albedo_color = Color(0.92, 0.10, 0.12)
+	for x_side in [-1.0, 1.0]:
+		for z_side in [-1.0, 1.0]:
+			var flag_root := Node3D.new()
+			flag_root.name = "CornerFlag"
+			flag_root.position = Vector3(x_side * (FIELD_WIDTH * 0.5 - 0.18), 0.0, z_side * (FIELD_LENGTH * 0.5 - 0.18))
+			add_child(flag_root)
+			var pole := MeshInstance3D.new()
+			var pole_mesh := CylinderMesh.new()
+			pole_mesh.top_radius = 0.018
+			pole_mesh.bottom_radius = 0.025
+			pole_mesh.height = 0.82
+			pole.mesh = pole_mesh
+			pole.position.y = 0.41
+			pole.material_override = pole_material
+			flag_root.add_child(pole)
+			var cloth := MeshInstance3D.new()
+			var cloth_mesh := BoxMesh.new()
+			cloth_mesh.size = Vector3(0.34, 0.22, 0.018)
+			cloth.mesh = cloth_mesh
+			cloth.position = Vector3(0.17, 0.69, 0.0)
+			cloth.material_override = blue_flag if x_side == z_side else red_flag
+			flag_root.add_child(cloth)
+			var finial := MeshInstance3D.new()
+			var finial_mesh := SphereMesh.new()
+			finial_mesh.radius = 0.035
+			finial_mesh.height = 0.07
+			finial.mesh = finial_mesh
+			finial.position.y = 0.84
+			finial.material_override = pole_material
+			flag_root.add_child(finial)
 
 func _build_christmas_decorations() -> void:
 	# Legacy seasonal dressing retained for optional event use.
