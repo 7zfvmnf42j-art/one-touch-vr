@@ -1689,7 +1689,8 @@ func _position_vr_menu_in_front_of_camera() -> void:
 		return
 	# The Quest camera pose can become valid after _ready(). Reposition the
 	# hub from the live headset transform so it never stays stranded at origin.
-	vr_menu.global_transform = xr_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.04, -1.55))
+	vr_menu.global_transform = xr_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.02, -1.65))
+	# Keep the complete hub inside a comfortable Quest field of view. The old\n	# 3.45 x 4 metre panel filled the view and made its cards/text overlap.\n	vr_menu.scale = Vector3(0.48, 0.48, 0.48)
 	vr_menu.visible = true
 
 func _update_menu_text() -> void:
@@ -1795,7 +1796,7 @@ func _update_menu_text() -> void:
 		current_section = "SETTINGS"
 	elif current_item.begins_with("MAP:"):
 		current_section = "MAP SELECT"
-	menu_label.text = "WELCOME BACK, %s     %d OVR\n%s  •  %s\nSELECTED: %s\nLEFT STICK: BROWSE   •   RIGHT TRIGGER: SELECT" % [player_name.to_upper(), profile_rating, player_id, active_map, current_section]
+	menu_label.text = "%s  •  %d OVR\n%s  |  %s" % [player_name.to_upper(), profile_rating, player_id, current_section]
 	_refresh_menu_cards()
 
 func _refresh_menu_cards() -> void:
