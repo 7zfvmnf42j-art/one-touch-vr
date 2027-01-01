@@ -1862,6 +1862,13 @@ func _handle_vr_controls(delta: float) -> void:
 				else:
 					selected_item = SHOP_ITEMS.find(vr_menu_card_items[pointer_hovered_item])
 			if trophy_room_open:
+				if held_trophy != null:
+					held_trophy.reparent(trophy_room_root, true)
+					if held_trophy_index >= 0 and held_trophy_index < trophy_home_transforms.size():
+						held_trophy.transform = trophy_home_transforms[held_trophy_index]
+					held_trophy = null
+					held_trophy_controller = null
+					held_trophy_index = -1
 				trophy_room_open = false
 				if trophy_room_root:
 					trophy_room_root.visible = false
