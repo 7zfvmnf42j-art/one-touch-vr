@@ -745,27 +745,80 @@ func _build_floodlights() -> void:
 			add_child(lamp)
 
 func _build_goal(center: Vector3) -> void:
-	var depth := 0.12
-	var post_height := 2.4
-	var width := 7.3
-	var frame_color := Color(0.94, 0.95, 0.9)
-	for x in [-width / 2.0, width / 2.0]:
-		var post := _box_body("GoalPost", Vector3(depth, post_height, depth), center + Vector3(x, post_height / 2.0, 0), frame_color)
-		_add_box_visual(post, Vector3(depth, post_height, depth), frame_color)
-	var bar := _box_body("Crossbar", Vector3(width + depth, depth, depth), center + Vector3(0, post_height, 0), frame_color)
-	_add_box_visual(bar, Vector3(width + depth, depth, depth), frame_color)
-	# Back net frame and a light grid make the goal read as a proper football goal.
-	var net_color := Color(0.78, 0.84, 0.88, 0.48)
-	var back_z := center.z + (0.95 if center.z < 0.0 else -0.95)
-	for x in [-width / 2.0, width / 2.0]:
-		var side_net := _box_visual_node(Vector3(0.025, post_height, 1.9), center + Vector3(x, post_height / 2.0, (back_z - center.z) / 2.0), net_color)
-		add_child(side_net)
-	var roof_net := _box_visual_node(Vector3(width, 0.025, 1.9), center + Vector3(0.0, post_height, (back_z - center.z) / 2.0), net_color)
-	add_child(roof_net)
-	for row in range(1, 6):
-		var z := center.z + (back_z - center.z) * float(row) / 6.0
-		var net_line := _box_visual_node(Vector3(width, 0.012, 0.012), Vector3(center.x, 0.12 + float(row) * 0.36, z), net_color)
-		add_child(net_line)
+	# Detailed One Touch goal: rounded metal frame, braced rear supports and
+	# a visible rope-style net grid. Keep the simple collision volumes stable.
+	var goal_root := Node3D.new()
+	goal_root.name = "DetailedGoal"
+	goal_root.position = center
+	add_child(goal_root)
+
+	var width := 7.32
+	var height := 2.44
+	var depth := 1.85
+	var post_radius := 0.06
+	var frame_material := StandardMaterial3D.new()
+	frame_material.albedo_color = Color(0.94, 0.96, 0.93)
+	frame_material.metallic = 0.18
+	frame_material.roughness = 0.28
+	var net_material := StandardMaterial3D.new()
+	net_material.albedo_color = Color(0.78, 0.88, 0.91, 0.72)
+	net_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	net_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+
+	# Rounded front frame and rear supports.
+	_add_goal_tube(goal_root, Vector3(-width * 0.5, 0.0, 0.0), Vector3(-width * 0.5, height, 0.0), post_radius, frame_material)
+	_add_goal_tube(goal_root, Vector3(width * 0.5, 0.0, 0.0), Vector3(width * 0.5, height, 0.0), post_radius, frame_material)
+	_add_goal_tube(goal_root, Vector3(-width * 0.5, height, 0.0), Vector3(width * 0.5, height, 0.0), post_radius, frame_material)
+	for side in [-1.0, 1.0]:
+		_add_goal_tube(goal_root, Vector3(side * width * 0.5, 0.0, 0.0), Vector3(side * width * 0.5, 0.0, -depth), 0.035, frame_material)
+		_add_goal_tube(goal_root, Vector3(side * width * 0.5, height, 0.0), Vector3(side * width * 0.5, height, -depth), 0.035, frame_material)
+		_add_goal_tube(goal_root, Vector3(side * width * 0.5, 0.0, -depth), Vector3(side * width * 0.5, height, -depth), 0.035, frame_material)
+	_add_goal_tube(goal_root, Vector3(-width * 0.5, height, -depth), Vector3(width * 0.5, height, -depth), 0.035, frame_material)
+	_add_goal_tube(goal_root, Vector3(-width * 0.5, 0.0, -depth), Vector3(width * 0.5, 0.0, -depth), 0.035, frame_material)
+
+	# Fine square net: back panel, both side panels and roof.
+	for row in range(1, 13):
+		var y := height * float(row) / 13.0
+		_add_goal_tube(goal_root, Vector3(-width * 0.5, y, -depth), Vector3(width * 0.5, y, -depth), 0.006, net_material)
+	for column in range(1, 25):
+		var x := -width * 0.5 + width * float(column) / 25.0
+		_add_goal_tube(goal_root, Vector3(x, 0.0, -depth), Vector3(x, height, -depth), 0.006, net_material)
+	for side in [-1.0, 1.0]:
+		for row in range(1, 9):
+			var y := height * float(row) / 9.0
+			_add_goal_tube(goal_root, Vector3(side * width * 0.5, y, 0.0), Vector3(side * width * 0.5, y, -depth), 0.006, net_material)
+		for column in range(1, 7):
+			var z := -depth * float(column) / 7.0
+			_add_goal_tube(goal_root, Vector3(side * width * 0.5, 0.0, z), Vector3(side * width * 0.5, height, z), 0.006, net_material)
+	for column in range(1, 25):
+		var x := -width * 0.5 + width * float(column) / 25.0
+		_add_goal_tube(goal_root, Vector3(x, height, 0.0), Vector3(x, height, -depth), 0.006, net_material)
+
+	# Preserve the existing goal collision dimensions for reliable scoring.
+	var collision_center := center
+	var post_shape_size := Vector3(0.12, height, 0.12)
+	for x in [-width * 0.5, width * 0.5]:
+		var post_body := _box_body("GoalPostCollision", post_shape_size, collision_center + Vector3(x, height * 0.5, 0.0), Color.WHITE)
+		post_body.visible = false
+	var bar_body := _box_body("CrossbarCollision", Vector3(width, 0.12, 0.12), collision_center + Vector3(0.0, height, 0.0), Color.WHITE)
+	bar_body.visible = false
+
+func _add_goal_tube(parent: Node3D, from_point: Vector3, to_point: Vector3, radius: float, material: Material) -> void:
+	var direction := to_point - from_point
+	var length := direction.length()
+	if length < 0.001:
+		return
+	var tube := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius
+	mesh.bottom_radius = radius
+	mesh.height = length
+	mesh.radial_segments = 8
+	tube.mesh = mesh
+	tube.position = (from_point + to_point) * 0.5
+	tube.quaternion = Quaternion(Vector3.UP, direction.normalized())
+	tube.material_override = material
+	parent.add_child(tube)
 
 func _build_player_rig() -> void:
 	xr_origin = XROrigin3D.new()
