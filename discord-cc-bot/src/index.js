@@ -102,6 +102,7 @@ function applicationEmbed(app) {
       { name: "Followers", value: formatCount(app.followers_count), inline: true },
       { name: "All-time views", value: formatCount(app.lifetime_views), inline: true },
       { name: "View-based badge level", value: tier?.name || "No tier yet", inline: true },
+      { name: "Verified Creator eligibility", value: app.followers_count >= 1000 ? "Meets 1,000-follower requirement (staff approval still needed)" : "Below 1,000 followers", inline: true },
       { name: "Status", value: String(app.status).toUpperCase(), inline: true },
       { name: "Content plan", value: (app.content || "Not supplied").slice(0, 1024) },
       { name: "Video links", value: (app.evidence_links || "Not supplied").slice(0, 1024) }
@@ -174,6 +175,7 @@ client.on(Events.InteractionCreate, async interaction => {
 
       const submittedText = interaction.fields.getTextInputValue("content_evidence").trim();
       const evidenceLinks = (submittedText.match(/https?:\/\/\S+/g) || []).join("\\n");
+      if (!evidenceLinks) return interaction.editReply("Please include at least one public link to a video so staff can check your content and view total.");
       const contentPlan = submittedText.replace(/https?:\/\/\S+/g, "").trim() || "See submitted video links.";
       const tier = getEligibleTier(lifetimeViews);
       const app = {
