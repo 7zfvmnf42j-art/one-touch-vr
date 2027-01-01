@@ -7,6 +7,12 @@ on:
     paths:
       - "discord-cc-bot/**"
       - ".github/workflows/cc-bot-check.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "discord-cc-bot/**"
+      - ".github/workflows/cc-bot-check.yml"
   workflow_dispatch:
 
 jobs:
