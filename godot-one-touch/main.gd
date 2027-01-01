@@ -128,6 +128,11 @@ var trophy_room_open := false
 var trophy_selected := 0
 var trophy_room_root: Node3D
 var trophy_room_stands: Array[MeshInstance3D] = []
+var trophy_display_nodes: Array[Node3D] = []
+var trophy_home_transforms: Array[Transform3D] = []
+var held_trophy: Node3D
+var held_trophy_index := -1
+var held_trophy_controller: XRController3D
 const TROPHY_NAMES := ["BALLON D'OR", "WORLD CUP", "CHAMPIONS CUP", "EUROPA CUP", "NATIONAL CUP", "LEAGUE TROPHY", "GOLDEN BOOT", "GOLDEN GLOVE"]
 var radio_selected_artist := 0
 const RADIO_ARTISTS := ["Juice WRLD", "XXXTentacion", "Drake", "Travis Scott", "Central Cee", "Dave", "Future", "21 Savage", "Lil Uzi Vert", "Polo G"]
@@ -978,6 +983,8 @@ func _build_trophy_room_display() -> void:
 		display.name = "Award_" + str(i + 1)
 		display.position = Vector3(columns[column], rows[row], 0.0)
 		trophy_room_root.add_child(display)
+		trophy_display_nodes.append(display)
+		trophy_home_transforms.append(display.transform)
 		var gold := Color(0.92, 0.66, 0.16) if i != 3 else Color(0.78, 0.82, 0.88)
 		var metal := StandardMaterial3D.new()
 		metal.albedo_color = gold
@@ -1142,6 +1149,44 @@ func _update_trophy_room_display() -> void:
 		if material:
 			material.emission_enabled = i == trophy_selected
 			material.emission = Color(0.025, 0.24, 0.42) if i == trophy_selected else Color.BLACK
+
+
+func _update_trophy_grab() -> void:
+	# Grip either controller to lift the closest award; release to put it back.
+	if held_trophy != null:
+		var grip_value := held_trophy_controller.get_float(&"grip") if held_trophy_controller != null else 0.0
+		if grip_value < 0.35:
+			held_trophy.reparent(trophy_room_root, true)
+			if held_trophy_index >= 0 and held_trophy_index < trophy_home_transforms.size():
+				held_trophy.transform = trophy_home_transforms[held_trophy_index]
+			held_trophy = null
+			held_trophy_controller = null
+			held_trophy_index = -1
+		return
+	var left_grip := left_controller.get_float(&"grip")
+	var right_grip := right_controller.get_float(&"grip")
+	if left_grip < 0.65 and right_grip < 0.65:
+		return
+	var controller: XRController3D = left_controller if left_grip >= right_grip else right_controller
+	var nearest_index := -1
+	var nearest_distance := 0.38
+	for i in range(trophy_display_nodes.size()):
+		var candidate := trophy_display_nodes[i]
+		if candidate == null or not is_instance_valid(candidate):
+			continue
+		var distance := candidate.global_position.distance_to(controller.global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest_index = i
+	if nearest_index < 0:
+		return
+	held_trophy_index = nearest_index
+	held_trophy = trophy_display_nodes[nearest_index]
+	held_trophy_controller = controller
+	held_trophy.reparent(controller, true)
+	held_trophy.position = Vector3(0.0, -0.04, -0.20)
+	held_trophy.rotation = Vector3.ZERO
+	held_trophy.scale = Vector3.ONE * 0.82
 
 func _build_halftime_boot(controller: XRController3D) -> Node3D:
 	# A controller-tracked boot with a rounded upper, shaped toe, heel,
@@ -1558,7 +1603,7 @@ func _update_menu_text() -> void:
 		menu_label.position = Vector3(-1.43, 0.91, -0.11)
 		menu_label.font_size = 23
 		menu_label.pixel_size = 0.0015
-		menu_label.text = "ONE TOUCH  |  FOOTBALL AWARDS HALL\n\n%s\nDISPLAY %d / %d\n\nLEFT STICK: BROWSE AWARDS\nRIGHT TRIGGER: BACK TO HUB" % [TROPHY_NAMES[trophy_selected], trophy_selected + 1, TROPHY_NAMES.size()]
+		menu_label.text = "ONE TOUCH  |  FOOTBALL AWARDS HALL\n\n%s\nDISPLAY %d / %d\n\nGRIP: LIFT / RELEASE TROPHY\nLEFT STICK: BROWSE AWARDS\nRIGHT TRIGGER: BACK TO HUB" % [TROPHY_NAMES[trophy_selected], trophy_selected + 1, TROPHY_NAMES.size()]
 		return
 	if admin_open:
 		var admin_lines := ""
@@ -1766,6 +1811,8 @@ func _handle_vr_controls(delta: float) -> void:
 	_update_avatar_attachment()
 	_update_vr_menu_pointer()
 	var trigger_pressed := right_controller.get_float(&"trigger") > 0.65
+	if menu_open and trophy_room_open:
+		_update_trophy_grab()
 	var stick := left_controller.get_vector2(&"primary")
 	var turn_stick := right_controller.get_vector2(&"primary")
 	if menu_open:
