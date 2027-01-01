@@ -7,7 +7,7 @@ const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
 const MAGNUS_COEFFICIENT := 0.0045 # Curving force from ball spin.
 const MAX_MAGNUS_ACCELERATION := 3.5 # Keep VR shots controllable and stable.
-const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY"]
+const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY", "ADMIN PANEL"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -118,6 +118,11 @@ const BUNDLE_CONTENTS := [
 var equipped_item := 0
 var creator_open := false
 var cc_badges_open := false
+var admin_open := false
+var admin_selected := 0
+var owner_cosmetics_unlocked := false
+var owner_badge_enabled := false
+const ADMIN_ACTIONS := ["UNLOCK ALL COSMETICS", "SET RATING TO 99", "GIVE OWNER BADGE", "BACK"]
 var radio_open := false
 var radio_selected_artist := 0
 const RADIO_ARTISTS := ["Juice WRLD", "XXXTentacion", "Drake", "Travis Scott", "Central Cee", "Dave", "Future", "21 Savage", "Lil Uzi Vert", "Polo G"]
@@ -1361,6 +1366,14 @@ func _position_vr_menu_in_front_of_camera() -> void:
 func _update_menu_text() -> void:
 	if menu_label == null:
 		return
+	if admin_open:
+		var admin_lines := ""
+		for i in range(ADMIN_ACTIONS.size()):
+			admin_lines += ("▶ " if i == admin_selected else "   ") + ADMIN_ACTIONS[i] + "\n"
+		menu_label.position = Vector3(-1.46, 0.94, -0.105)
+		menu_label.font_size = 27
+		menu_label.text = "ONE TOUCH  |  OWNER PANEL\n\nOWNER ID: A-001\nSIGNED-IN PLAYER: %s\n\n%s\n\nLOCAL PROFILE TOOLS ONLY.\nONLINE GIFTING NEEDS SERVER-SIDE OWNER VERIFICATION." % [player_id, admin_lines]
+		return
 	if bundle_open:
 		var bundle_lines := ""
 		for i in range(BUNDLE_NAMES.size()):
@@ -1563,7 +1576,11 @@ func _handle_vr_controls(delta: float) -> void:
 	var turn_stick := right_controller.get_vector2(&"primary")
 	if menu_open:
 		menu_nav_cooldown = maxf(0.0, menu_nav_cooldown - delta)
-		if menu_nav_cooldown <= 0.0 and bundle_open and absf(stick.y) > 0.65:
+		if menu_nav_cooldown <= 0.0 and admin_open and absf(stick.y) > 0.65:
+			admin_selected = posmod(admin_selected + (-1 if stick.y > 0.0 else 1), ADMIN_ACTIONS.size())
+			menu_nav_cooldown = 0.22
+			_update_menu_text()
+		elif menu_nav_cooldown <= 0.0 and bundle_open and absf(stick.y) > 0.65:
 			selected_bundle = posmod(selected_bundle + (-1 if stick.y > 0.0 else 1), BUNDLE_NAMES.size())
 			menu_nav_cooldown = 0.22
 			_update_menu_text()
@@ -1622,6 +1639,34 @@ func _handle_vr_controls(delta: float) -> void:
 					_join_online_server()
 				else:
 					_update_menu_text()
+			elif admin_open:
+				var admin_action: String = ADMIN_ACTIONS[admin_selected]
+				match admin_action:
+					"UNLOCK ALL COSMETICS":
+						owner_cosmetics_unlocked = true
+						var admin_profile := ConfigFile.new()
+						admin_profile.load("user://player_profile.cfg")
+						admin_profile.set_value("owner", "all_cosmetics_unlocked", true)
+						admin_profile.save("user://player_profile.cfg")
+						menu_notice = "ALL COSMETICS MARKED AS UNLOCKED ON THIS DEVICE."
+					"SET RATING TO 99":
+						profile_rating = 99
+						var rating_save := ConfigFile.new()
+						rating_save.load("user://player_profile.cfg")
+						rating_save.set_value("player", "rating", 99)
+						rating_save.save("user://player_profile.cfg")
+						menu_notice = "PLAYER RATING SET TO 99 ON THIS DEVICE."
+					"GIVE OWNER BADGE":
+						owner_badge_enabled = true
+						var badge_save := ConfigFile.new()
+						badge_save.load("user://player_profile.cfg")
+						badge_save.set_value("owner", "badge", true)
+						badge_save.save("user://player_profile.cfg")
+						menu_notice = "OWNER BADGE ENABLED ON THIS DEVICE."
+					"BACK":
+						admin_open = false
+						menu_notice = ""
+				_update_menu_text()
 			elif bundle_open:
 				menu_notice = "PURCHASES ARE NOT ENABLED YET.\nNo money has been taken. The bundle is preview-only until a secure platform store checkout is connected."
 				_update_menu_text()
@@ -1718,6 +1763,14 @@ func _handle_vr_controls(delta: float) -> void:
 				_join_online_server()
 			elif SHOP_ITEMS[selected_item] == "CC APPLY":
 				_submit_cc_application()
+			elif SHOP_ITEMS[selected_item] == "ADMIN PANEL":
+				if player_id == "A-001":
+					admin_open = true
+					admin_selected = 0
+					_update_menu_text()
+				else:
+					menu_notice = "OWNER PANEL LOCKED. A-001 IS RESERVED FOR THE VERIFIED OWNER ACCOUNT."
+					_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "HOW TO PLAY":
 				tutorial_step = 0
 				_update_menu_text()
