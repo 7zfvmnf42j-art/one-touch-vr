@@ -7,7 +7,7 @@ const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
 const MAGNUS_COEFFICIENT := 0.0045 # Curving force from ball spin.
 const MAX_MAGNUS_ACCELERATION := 3.5 # Keep VR shots controllable and stable.
-const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY", "ADMIN PANEL"]
+const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TROPHY ROOM", "TUTORIAL", "MAP SELECT", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY", "ADMIN PANEL"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -82,7 +82,7 @@ var vr_menu_cards: Array[MeshInstance3D] = []
 var vr_menu_pointer: MeshInstance3D
 var vr_menu_pointer_beam: MeshInstance3D
 var pointer_hovered_item := -1
-var vr_menu_card_items := ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "CAMERA"]
+var vr_menu_card_items := ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TROPHY ROOM", "MAP SELECT", "CAMERA"]
 var multiplayer_open := false
 var multiplayer_selected := 0
 const MULTIPLAYER_MENU_ITEMS := ["CREATE ROOM", "JOIN ROOM", "BACK"]
@@ -124,6 +124,11 @@ var owner_cosmetics_unlocked := false
 var owner_badge_enabled := false
 const ADMIN_ACTIONS := ["UNLOCK ALL COSMETICS", "SET RATING TO 99", "GIVE OWNER BADGE", "BACK"]
 var radio_open := false
+var trophy_room_open := false
+var trophy_selected := 0
+var trophy_room_root: Node3D
+var trophy_room_stands: Array[MeshInstance3D] = []
+const TROPHY_NAMES := ["BALLON D'OR", "WORLD CUP", "CHAMPIONS CUP", "EUROPA CUP", "NATIONAL CUP", "LEAGUE TROPHY", "GOLDEN BOOT", "GOLDEN GLOVE"]
 var radio_selected_artist := 0
 const RADIO_ARTISTS := ["Juice WRLD", "XXXTentacion", "Drake", "Travis Scott", "Central Cee", "Dave", "Future", "21 Savage", "Lil Uzi Vert", "Polo G"]
 var radio_favourites: Array[String] = []
@@ -950,10 +955,193 @@ func _build_vr_menu() -> void:
 	menu_label.no_depth_test = true
 	vr_menu.add_child(menu_label)
 	_build_physical_menu_cards()
+	_build_trophy_room_display()
 	_update_menu_text()
 	menu_open = true
 	vr_menu.visible = true
 
+
+
+func _build_trophy_room_display() -> void:
+	# Original low-poly football awards built from Godot primitives.
+	# These are original One Touch designs, not exact branded trophy replicas.
+	trophy_room_root = Node3D.new()
+	trophy_room_root.name = "OneTouchTrophyRoom"
+	trophy_room_root.position = Vector3(0.0, 0.0, 0.10)
+	vr_menu.add_child(trophy_room_root)
+	var columns := [-1.22, -0.41, 0.41, 1.22]
+	var rows := [0.12, -0.78]
+	for i in range(TROPHY_NAMES.size()):
+		var row := int(i / 4)
+		var column := i % 4
+		var display := Node3D.new()
+		display.name = "Award_" + str(i + 1)
+		display.position = Vector3(columns[column], rows[row], 0.0)
+		trophy_room_root.add_child(display)
+		var gold := Color(0.92, 0.66, 0.16) if i != 3 else Color(0.78, 0.82, 0.88)
+		var metal := StandardMaterial3D.new()
+		metal.albedo_color = gold
+		metal.metallic = 0.82
+		metal.roughness = 0.24
+		var dark_metal := StandardMaterial3D.new()
+		dark_metal.albedo_color = Color(0.055, 0.075, 0.10)
+		dark_metal.metallic = 0.42
+		dark_metal.roughness = 0.38
+		var podium := MeshInstance3D.new()
+		podium.name = "DisplayStand"
+		var podium_mesh := BoxMesh.new()
+		podium_mesh.size = Vector3(0.36, 0.085, 0.25)
+		podium.mesh = podium_mesh
+		podium.position = Vector3(0.0, -0.29, 0.0)
+		podium.material_override = dark_metal
+		display.add_child(podium)
+		trophy_room_stands.append(podium)
+		var trim := MeshInstance3D.new()
+		var trim_mesh := BoxMesh.new()
+		trim_mesh.size = Vector3(0.35, 0.018, 0.26)
+		trim.mesh = trim_mesh
+		trim.position = Vector3(0.0, -0.235, 0.0)
+		trim.material_override = metal
+		display.add_child(trim)
+		if i == 0:
+			# Ballon d'Or-inspired golden football on a sculpted pedestal.
+			var stem_mesh := CylinderMesh.new()
+			stem_mesh.top_radius = 0.045
+			stem_mesh.bottom_radius = 0.075
+			stem_mesh.height = 0.18
+			var stem := MeshInstance3D.new()
+			stem.mesh = stem_mesh
+			stem.position.y = -0.095
+			stem.material_override = metal
+			display.add_child(stem)
+			var ball_mesh := SphereMesh.new()
+			ball_mesh.radius = 0.13
+			ball_mesh.height = 0.26
+			var ball_piece := MeshInstance3D.new()
+			ball_piece.mesh = ball_mesh
+			ball_piece.position.y = 0.075
+			ball_piece.material_override = metal
+			display.add_child(ball_piece)
+			for seam in range(5):
+				var seam_piece := MeshInstance3D.new()
+				var seam_mesh := BoxMesh.new()
+				seam_mesh.size = Vector3(0.008, 0.16, 0.012)
+				seam_piece.mesh = seam_mesh
+				seam_piece.position = Vector3(sin(float(seam) * TAU / 5.0) * 0.09, 0.075, cos(float(seam) * TAU / 5.0) * 0.09)
+				seam_piece.rotation.y = float(seam) * TAU / 5.0
+				seam_piece.material_override = dark_metal
+				display.add_child(seam_piece)
+		elif i == 6:
+			# Golden Boot: a simple boot silhouette on a small plinth.
+			var heel := MeshInstance3D.new()
+			var heel_mesh := BoxMesh.new()
+			heel_mesh.size = Vector3(0.12, 0.13, 0.13)
+			heel.mesh = heel_mesh
+			heel.position = Vector3(0.0, -0.09, 0.055)
+			heel.material_override = metal
+			display.add_child(heel)
+			var toe := MeshInstance3D.new()
+			var toe_mesh := SphereMesh.new()
+			toe_mesh.radius = 0.105
+			toe_mesh.height = 0.14
+			toe.mesh = toe_mesh
+			toe.scale = Vector3(0.72, 0.72, 1.45)
+			toe.position = Vector3(0.0, -0.13, -0.065)
+			toe.material_override = metal
+			display.add_child(toe)
+			var ankle := MeshInstance3D.new()
+			var ankle_mesh := BoxMesh.new()
+			ankle_mesh.size = Vector3(0.12, 0.18, 0.11)
+			ankle.mesh = ankle_mesh
+			ankle.position = Vector3(0.0, 0.015, 0.085)
+			ankle.material_override = metal
+			display.add_child(ankle)
+		elif i == 7:
+			# Golden Glove: palm and four raised fingers plus thumb.
+			var palm := MeshInstance3D.new()
+			var palm_mesh := BoxMesh.new()
+			palm_mesh.size = Vector3(0.19, 0.18, 0.075)
+			palm.mesh = palm_mesh
+			palm.position.y = 0.0
+			palm.material_override = metal
+			display.add_child(palm)
+			for finger in range(4):
+				var finger_piece := MeshInstance3D.new()
+				var finger_mesh := CylinderMesh.new()
+				finger_mesh.top_radius = 0.022
+				finger_mesh.bottom_radius = 0.027
+				finger_mesh.height = 0.16 + (0.025 if finger == 1 or finger == 2 else 0.0)
+				finger_piece.mesh = finger_mesh
+				finger_piece.position = Vector3(-0.07 + float(finger) * 0.047, 0.16, 0.0)
+				finger_piece.material_override = metal
+				display.add_child(finger_piece)
+			var thumb := MeshInstance3D.new()
+			var thumb_mesh := BoxMesh.new()
+			thumb_mesh.size = Vector3(0.055, 0.13, 0.07)
+			thumb.mesh = thumb_mesh
+			thumb.position = Vector3(-0.13, 0.035, 0.0)
+			thumb.rotation.z = deg_to_rad(-32.0)
+			thumb.material_override = metal
+			display.add_child(thumb)
+		else:
+			# Original cup silhouette with handles, stem and a stepped base.
+			var cup_mesh := CylinderMesh.new()
+			cup_mesh.top_radius = 0.14 if i != 1 else 0.12
+			cup_mesh.bottom_radius = 0.075
+			cup_mesh.height = 0.19
+			var cup := MeshInstance3D.new()
+			cup.mesh = cup_mesh
+			cup.position.y = 0.105
+			cup.material_override = metal
+			display.add_child(cup)
+			var stem_mesh := CylinderMesh.new()
+			stem_mesh.top_radius = 0.045
+			stem_mesh.bottom_radius = 0.06
+			stem_mesh.height = 0.13
+			var stem := MeshInstance3D.new()
+			stem.mesh = stem_mesh
+			stem.position.y = -0.055
+			stem.material_override = metal
+			display.add_child(stem)
+			var foot_mesh := CylinderMesh.new()
+			foot_mesh.top_radius = 0.095
+			foot_mesh.bottom_radius = 0.11
+			foot_mesh.height = 0.055
+			var foot := MeshInstance3D.new()
+			foot.mesh = foot_mesh
+			foot.position.y = -0.145
+			foot.material_override = metal
+			display.add_child(foot)
+			var handle_mesh := TorusMesh.new()
+			handle_mesh.inner_radius = 0.052
+			handle_mesh.outer_radius = 0.075
+			handle_mesh.rings = 12
+			handle_mesh.ring_segments = 8
+			for side in [-1.0, 1.0]:
+				var handle := MeshInstance3D.new()
+				handle.mesh = handle_mesh
+				handle.position = Vector3(side * 0.14, 0.13, 0.0)
+				handle.scale = Vector3(0.78, 1.0, 0.72)
+				handle.material_override = metal
+				display.add_child(handle)
+		var nameplate := Label3D.new()
+		nameplate.text = TROPHY_NAMES[i]
+		nameplate.font_size = 11
+		nameplate.pixel_size = 0.00125
+		nameplate.position = Vector3(-0.17, -0.22, 0.14)
+		nameplate.modulate = Color(0.94, 0.96, 1.0)
+		nameplate.shaded = false
+		display.add_child(nameplate)
+	trophy_room_root.visible = false
+	_update_trophy_room_display()
+
+func _update_trophy_room_display() -> void:
+	for i in range(trophy_room_stands.size()):
+		var stand := trophy_room_stands[i]
+		var material := stand.material_override as StandardMaterial3D
+		if material:
+			material.emission_enabled = i == trophy_selected
+			material.emission = Color(0.025, 0.24, 0.42) if i == trophy_selected else Color.BLACK
 
 func _build_halftime_boot(controller: XRController3D) -> Node3D:
 	# A controller-tracked boot with a rounded upper, shaped toe, heel,
@@ -1366,6 +1554,12 @@ func _position_vr_menu_in_front_of_camera() -> void:
 func _update_menu_text() -> void:
 	if menu_label == null:
 		return
+	if trophy_room_open:
+		menu_label.position = Vector3(-1.43, 0.91, -0.11)
+		menu_label.font_size = 23
+		menu_label.pixel_size = 0.0015
+		menu_label.text = "ONE TOUCH  |  FOOTBALL AWARDS HALL\n\n%s\nDISPLAY %d / %d\n\nLEFT STICK: BROWSE AWARDS\nRIGHT TRIGGER: BACK TO HUB" % [TROPHY_NAMES[trophy_selected], trophy_selected + 1, TROPHY_NAMES.size()]
+		return
 	if admin_open:
 		var admin_lines := ""
 		for i in range(ADMIN_ACTIONS.size()):
@@ -1513,7 +1707,7 @@ func _box_visual_node(size: Vector3, at: Vector3, tint: Color) -> MeshInstance3D
 
 func _apply_selected_item() -> void:
 	var item_name: String = SHOP_ITEMS[selected_item]
-	if item_name in ["PLAYER PROFILE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "START TRAINING", "PLAY TRAINING", "MULTIPLAYER", "CC BADGES", "VERIFIED BADGE"]:
+	if item_name in ["PLAYER PROFILE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "START TRAINING", "PLAY TRAINING", "MULTIPLAYER", "CC BADGES", "VERIFIED BADGE", "TROPHY ROOM"]:
 		return
 	equipped_item = selected_item
 	var kit_colors := {
@@ -1592,6 +1786,11 @@ func _handle_vr_controls(delta: float) -> void:
 			name_char_index = posmod(name_char_index + (1 if stick.x > 0.65 or stick.y > 0.65 else -1), NAME_KEYS.size())
 			menu_nav_cooldown = 0.18
 			_update_menu_text()
+		elif menu_nav_cooldown <= 0.0 and trophy_room_open and absf(stick.y) > 0.65:
+			trophy_selected = posmod(trophy_selected + (-1 if stick.y > 0.0 else 1), TROPHY_NAMES.size())
+			menu_nav_cooldown = 0.22
+			_update_trophy_room_display()
+			_update_menu_text()
 		elif menu_nav_cooldown <= 0.0 and map_select_open and absf(stick.y) > 0.65:
 			map_selected = posmod(map_selected + (-1 if stick.y > 0.0 else 1), MAP_MENU_ITEMS.size())
 			menu_nav_cooldown = 0.22
@@ -1607,7 +1806,7 @@ func _handle_vr_controls(delta: float) -> void:
 				selected_item = posmod(selected_item + (-1 if stick.y > 0.0 else 1), SHOP_ITEMS.size())
 			menu_nav_cooldown = 0.22
 			_update_menu_text()
-		if trigger_pressed and not trigger_was_pressed and (not vr_menu_pointer.visible or pointer_hovered_item >= 0):
+		if trigger_pressed and not trigger_was_pressed and (trophy_room_open or not vr_menu_pointer.visible or pointer_hovered_item >= 0):
 			if pointer_hovered_item >= 0:
 				if map_select_open:
 					map_selected = pointer_hovered_item
@@ -1615,10 +1814,19 @@ func _handle_vr_controls(delta: float) -> void:
 					multiplayer_selected = pointer_hovered_item
 				else:
 					selected_item = SHOP_ITEMS.find(vr_menu_card_items[pointer_hovered_item])
-			if map_select_open:
+			if trophy_room_open:
+				trophy_room_open = false
+				if trophy_room_root:
+					trophy_room_root.visible = false
+				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TROPHY ROOM", "MAP SELECT", "CAMERA"]
+				for i in range(vr_menu_cards.size()):
+					(vr_menu_cards[i].get_child(0) as Label3D).text = vr_menu_card_items[i]
+					vr_menu_cards[i].visible = true
+				_update_menu_text()
+			elif map_select_open:
 				var chosen_map_item: String = MAP_MENU_ITEMS[map_selected]
 				map_select_open = false
-				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "CAMERA"]
+				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TROPHY ROOM", "MAP SELECT", "CAMERA"]
 				for i in range(vr_menu_cards.size()):
 					(vr_menu_cards[i].get_child(0) as Label3D).text = vr_menu_card_items[i]
 					vr_menu_cards[i].visible = true
@@ -1629,7 +1837,7 @@ func _handle_vr_controls(delta: float) -> void:
 			elif multiplayer_open:
 				var chosen_multiplayer_item = str(MULTIPLAYER_MENU_ITEMS[multiplayer_selected])
 				multiplayer_open = false
-				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TUTORIAL", "MAP SELECT", "CAMERA"]
+				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TROPHY ROOM", "MAP SELECT", "CAMERA"]
 				for i in range(vr_menu_cards.size()):
 					(vr_menu_cards[i].get_child(0) as Label3D).text = vr_menu_card_items[i]
 					vr_menu_cards[i].visible = true
@@ -1706,6 +1914,16 @@ func _handle_vr_controls(delta: float) -> void:
 				_update_menu_text()
 			elif creator_open:
 				creator_status = "AI service connection required"
+				_update_menu_text()
+			elif SHOP_ITEMS[selected_item] == "TROPHY ROOM":
+				trophy_room_open = true
+				trophy_selected = 0
+				if trophy_room_root:
+					trophy_room_root.visible = true
+				for i in range(vr_menu_cards.size()):
+					vr_menu_cards[i].visible = false
+				pointer_hovered_item = -1
+				_update_trophy_room_display()
 				_update_menu_text()
 			elif SHOP_ITEMS[selected_item] == "BUNDLES":
 				bundle_open = true
