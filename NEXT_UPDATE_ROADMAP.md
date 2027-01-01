@@ -152,3 +152,89 @@ This section records the requested full feature set. A checklist entry is not a 
 ## Delivery gates
 
 For every feature: inspect current source, make the smallest safe change, run Godot parse/import and headless scene smoke tests, run the Quest APK workflow, inspect its result, and then test the APK on a physical Quest 3S. Mark each feature as source-added, automated-test-passed, or headset-tested; never treat those statuses as interchangeable.
+
+
+---
+
+# Historical One Touch requirements gathered across earlier chats
+
+This section captures earlier decisions and requests so they are not lost. It is a product specification/backlog, not a statement that every feature is already built. Latest explicit directions take priority when requirements conflict.
+
+## Product identity and delivery constraints
+- The game is **One Touch VR / One Touch**. “Half Time VR” and “Halftime” are outdated names.
+- Target: native standalone **Meta Quest 3S**, using the existing Godot 4.6.2 + OpenXR project. Do not replace it with a browser-only/WebXR demo or assume the user has a PC.
+- The user primarily works from an iPhone 12 and Quest 3S, has no PC, and wants a free/low-cost workflow wherever practical.
+- First priority is a genuinely playable Quest APK: VR pitch, controllable player, kickable football, counted goals, playable training match and working in-headset menus. Multiplayer/leagues follow the playable core.
+- Give truthful progress updates before APK testing. Distinguish source-added, build-passed and physical-headset-tested. Never claim a feature is done unless implemented.
+- Keep Quest 3S performance stable. Aim for detailed, polished football presentation without uncanny/obviously AI-looking models or unauthorised copied assets.
+
+## Player rig, controls and football
+- Preserve the VRFS-like controller-foot approach: each controller directly drives its corresponding boot. No visible hands instead of boots, forced knee constraints, stuck feet, feet spawning far from the player, or automatic gait fighting controller movement.
+- Support free foot movement, high kicks and overhead-style contact where physically reasonable. Movement and kick direction must follow input.
+- Improve full player presence with a coherent stylised body, arms, legs, boot-shaped feet, sensible proportions and animations. Avoid the camera appearing inside the player's body.
+- Ball should be responsive and kickable while moving; support ground shots, volleys, rolling, bounce, spin/curl and goal scoring. Root-cause turning, movement and ball-contact bugs.
+- Include goals, goalkeeper/opponent where needed, match reset, score/time, boundaries and clear goal feedback.
+
+## Menus, modes and training
+- Menus are in-game VR menus operated with a pointer/controller. Use familiar VR-football usability but a distinct One Touch visual identity; do not copy VRFS exactly.
+- Hub sections requested: Play, solo/training, multiplayer/friends, map select, locker, profile, settings, shop/bundles, trophy room, tutorial, creator/CC and in-game Discussion Room.
+- Add a proper loading transition before the pitch appears; hide the pitch/board while the selected map loads. Support map switching and clean return to hub.
+- Training drills/tutorial should teach dribbling, shooting, passing, volleys and controller-foot skills.
+- Profile should show player name, Player ID, rating and legitimate statistics. Do not fabricate ratings or stats.
+
+## Maps, stadiums, awards and visuals
+- Build a dedicated Ballon d’Or/awards hall map, not just a trophy icon in a menu.
+- Awards requested: Ballon d’Or, World Cup, Champions League/Champions Cup, Europa League/Europa Cup, FA/National Cup, league trophy, Golden Boot and Golden Glove. Use legally usable assets or original inspired designs where exact meshes/logos are not licensed.
+- Trophies should be physical objects players can grip, lift, carry and return to stands, with sensible scale, collisions and grab points.
+- Improve stadiums, goals, pitch, lighting, crowds and player models within Quest 3S performance limits. Use original One Touch branding, not unauthorised real-club branding.
+- Include themed/event maps such as Christmas presentation when requested. Keep the seasonal One Touch logo presentation, including the Christmas version requested through 2027, until asked to change it.
+
+## Multiplayer and networking
+- Long-term online VR football goal: 1v1 through 11v11. Start with a reliable small test group (earlier target around four testers), then scale only after load/latency testing.
+- Add private/friends rooms, IDs, team selection, ready state, match start/end, join/leave and reconnect handling.
+- Evaluate genuinely free/low-cost networking and relay options. Do not promise unlimited free servers or 5,000 concurrent users without verified limits, pricing and load tests.
+- Synchronise players and match state, especially ball physics and goals. Server-authoritative results and anti-cheat are needed before ranked play.
+- Add ranked/world rankings and leagues only after reliable match results and identity exist.
+
+## Identity, creator programme and CC badges
+- Give every account a unique server-issued Player ID in the requested A-001 style. Prevent duplicates. Protect the owner role server-side; do not rely on a client-editable ID.
+- CC applications measure **all-time views**, not average views. Staff approve or reject applications; no automatic badge based only on self-reported totals.
+- Latest requested CC ranks: **Bronze, Silver, Platinum, Diamond, Sapphire and Emerald**. The earlier Gold tier is not in this latest list. **Verified** is a separate status.
+- Bronze threshold: **2,500 all-time views**. Verified threshold: **1,000 followers**. Preserve these unless the user changes them.
+- Application collects creator/platform links, evidence and all-time view/follower totals, then shows pending/approved/rejected status. Staff make the decision.
+- Creator badges can appear in-game and on community profiles. Add the requested co-developer badge for **Decelio** through a protected owner/admin grant.
+
+## Owner/admin tools and moderation
+- Owner/admin panel requested for issuing approved badges, cosmetics/items and credits, managing CC applications and community moderation.
+- Owner/staff powers must be checked on the backend and logged. A hidden button or hard-coded client string is not security.
+- Add audit history for grants, removals, approvals, mutes/bans and privileged actions.
+- Add reporting, mute/block and staff moderation for chat and multiplayer, with spam controls and safe handling.
+
+## Locker, cosmetics, shop and bundles
+- Locker displays equipped boots, kits, badges and cosmetics on the player.
+- Support original custom kits, boots, badges and designs. Club-inspired colourways/Easter eggs are okay, but avoid protected names/logos and branded boot marks without permission.
+- User asked about bundles and who receives the money, noting a card is attached to their VR account. Price labels are not checkout. Before any sales, verify platform merchant/payment recipient, guardian/platform requirements, store rules, fees and entitlement delivery. Do not collect card details in One Touch.
+- Include planned free giveaways/rewards with recorded eligibility and inventory grants.
+- Do not call existing bundle price labels working purchases until approved checkout and server-verified entitlement delivery are implemented and tested.
+
+## In-game community and separate website
+- Add a **Discussion Room inside the game**. User explicitly clarified this means in-game, not just Discord. Include live chat, general conversation, match/competition discussion, suggestions, announcements, player identity, report/mute/block and staff moderation.
+- User also requested a real One Touch website/community platform, not merely an information page: accounts/profiles, creator applications, approved custom kit/badge requests, publishing/sharing custom boots/kits/badges/stadiums/cosmetics, free giveaways and useful game/community information. Treat this as a connected but separately deployed web project, not as part of the Quest APK.
+- Discord can complement the in-game room, not replace it. User supplied invite https://discord.gg/H2z4CzHb3 and wanted moderation/match bots and creator application workflow; verify the invite before showing it publicly.
+- Public website information should be viewable without forcing login; account-only actions (submissions, publishing, profile management) can require authentication.
+
+## Camera, sharing and release
+- Add an in-game camera/photo mode. App-local saving is a first step; Quest Gallery export requires tested native Android/Quest integration.
+- Make builds shareable with copyable tester links. Check APK install/package conflicts instead of ignoring failures.
+- Private APK testing comes before public store release; store submission only after stability and platform review.
+
+## Exclusions and corrections
+- Do not fold Great Leighs FC, FM roleplay, Roblox “Steal a Dog” or unrelated chats into One Touch.
+- Do not replace the native Quest game with a browser demo.
+- Do not claim website, checkout, real-time chat, AI creator, secure admin, production multiplayer, 11v11 or Quest Gallery export exists until implemented and tested.
+- Do not remove working VR features while improving other systems.
+- Do not copy VRFS menus/assets exactly; take inspiration from interaction patterns while retaining One Touch's identity.
+- Preserve corrections: One Touch (not Half Time/Halftime); Discussion Room is in-game; CC uses all-time views (not averages); staff approve applications; latest CC tiers exclude Gold and include Sapphire.
+
+## Historical playable milestone
+An earlier conversation recorded a playable Quest 3S training build and the user confirmed “It works!” at that time. Historical Actions run: https://github.com/7zfvmnf42j-art/one-touch-vr/actions/runs/49034149627 . This does not prove the current branch or APK passes. Canonical repository: https://github.com/7zfvmnf42j-art/one-touch-vr
