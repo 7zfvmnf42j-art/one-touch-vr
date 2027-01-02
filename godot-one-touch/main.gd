@@ -529,6 +529,7 @@ func _setup_xr() -> void:
 func _build_stadium() -> void:
 	var grass := _box_body("Pitch", Vector3(FIELD_WIDTH, 0.2, FIELD_LENGTH), Vector3(0, -0.12, 0), Color(0.08, 0.34, 0.13))
 	_add_box_visual(grass, Vector3(FIELD_WIDTH, 0.2, FIELD_LENGTH), Color(0.08, 0.34, 0.13))
+	_build_pitch_mowing_stripes(grass)
 	pitch_surface = grass.get_child(1) as MeshInstance3D
 	if pitch_surface:
 		pitch_surface.name = "PitchSurface"
@@ -1083,7 +1084,7 @@ func _build_vr_menu() -> void:
 	panel_mesh.size = Vector3(3.45, 4.0, 0.05)
 	panel.mesh = panel_mesh
 	var panel_mat := StandardMaterial3D.new()
-	panel_mat.albedo_color = Color(0.008, 0.018, 0.032, 0.99)
+	panel_mat.albedo_color = Color(0.012, 0.026, 0.044, 0.985)
 	panel_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	panel_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	panel.material_override = panel_mat
@@ -1091,7 +1092,9 @@ func _build_vr_menu() -> void:
 	for edge in [-1.0, 1.0]:
 		var trim := _box_visual_node(Vector3(0.025, 3.8, 0.018), Vector3(edge * 1.69, 0.0, -0.045), Color(0.025, 0.48, 0.88))
 		vr_menu.add_child(trim)
-	var header_line := _box_visual_node(Vector3(3.05, 0.018, 0.02), Vector3(0.0, 1.12, -0.055), Color(0.035, 0.42, 0.82))
+	var header_backplate := _box_visual_node(Vector3(3.12, 0.48, 0.025), Vector3(0.0, 1.39, -0.052), Color(0.025, 0.075, 0.12))
+	vr_menu.add_child(header_backplate)
+	var header_line := _box_visual_node(Vector3(3.05, 0.018, 0.02), Vector3(0.0, 1.12, -0.055), Color(0.10, 0.62, 0.92))
 	vr_menu.add_child(header_line)
 	var logo := Sprite3D.new()
 	logo.name = "OneTouchVRLogo"
@@ -1537,16 +1540,16 @@ func _build_physical_menu_cards() -> void:
 		card.mesh = card_mesh
 		card.position = card_positions[i]
 		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.018, 0.055, 0.095)
+		mat.albedo_color = Color(0.018, 0.043, 0.070)
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		card.material_override = mat
 		vr_menu.add_child(card)
-		var card_accent := _box_visual_node(Vector3(0.025, 0.34, 0.018), Vector3(-0.735, 0.0, -0.039), Color(0.035, 0.48, 0.88))
+		var card_accent := _box_visual_node(Vector3(0.035, 0.34, 0.018), Vector3(-0.735, 0.0, -0.039), Color(0.08, 0.58, 0.88))
 		card.add_child(card_accent)
 		var text_label := Label3D.new()
-		text_label.text = vr_menu_card_items[i]
-		text_label.font_size = 34
-		text_label.pixel_size = 0.00155
+		text_label.text = "›  " + vr_menu_card_items[i]
+		text_label.font_size = 40
+		text_label.pixel_size = 0.00165
 		text_label.position = Vector3(-0.72, -0.11, -0.036)
 		text_label.modulate = Color(0.96, 0.98, 1.0)
 		card.add_child(text_label)
@@ -1897,9 +1900,9 @@ func _refresh_menu_cards() -> void:
 			continue
 		var is_active := i == active_card
 		var is_hovered := i == pointer_hovered_item
-		material.albedo_color = Color(0.035, 0.48, 0.78) if is_hovered else (Color(0.025, 0.34, 0.56) if is_active else Color(0.025, 0.085, 0.15))
+		material.albedo_color = Color(0.06, 0.48, 0.68) if is_hovered else (Color(0.035, 0.26, 0.40) if is_active else Color(0.018, 0.052, 0.082))
 		material.emission_enabled = is_active or is_hovered
-		material.emission = Color(0.02, 0.18, 0.30) if is_active or is_hovered else Color.BLACK
+		material.emission = Color(0.015, 0.13, 0.20) if is_active or is_hovered else Color.BLACK
 
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
@@ -2739,6 +2742,23 @@ func _add_box_visual(parent: Node3D, size: Vector3, tint: Color) -> void:
 	mat.roughness = 0.82
 	mesh_instance.material_override = mat
 	parent.add_child(mesh_instance)
+
+func _build_pitch_mowing_stripes(parent: Node3D) -> void:
+	# Subtle alternating turf cuts add depth without expensive textures or shaders.
+	var stripe_count := 10
+	var stripe_length := FIELD_LENGTH / float(stripe_count)
+	for i in range(stripe_count):
+		var stripe := MeshInstance3D.new()
+		stripe.name = "TurfMowingStripe_%02d" % i
+		var stripe_mesh := BoxMesh.new()
+		stripe_mesh.size = Vector3(FIELD_WIDTH - 0.08, 0.006, stripe_length + 0.012)
+		stripe.mesh = stripe_mesh
+		stripe.position = Vector3(0.0, -0.009, -FIELD_LENGTH * 0.5 + stripe_length * (float(i) + 0.5))
+		var stripe_material := StandardMaterial3D.new()
+		stripe_material.albedo_color = Color(0.095, 0.37, 0.15) if i % 2 == 0 else Color(0.065, 0.30, 0.12)
+		stripe_material.roughness = 0.94
+		stripe.material_override = stripe_material
+		parent.add_child(stripe)
 
 func _add_pitch_line(at: Vector3, size: Vector3) -> void:
 	var line := MeshInstance3D.new()
