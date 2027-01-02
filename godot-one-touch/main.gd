@@ -1015,6 +1015,7 @@ func _build_avatar() -> void:
 	avatar_chelmsford_badge.pixel_size = 0.00022
 	avatar_chelmsford_badge.position = Vector3(-0.14, 0.12, -0.235)
 	avatar_chelmsford_badge.shaded = false
+	avatar_chelmsford_badge.visible = false
 	avatar_torso.add_child(avatar_chelmsford_badge)
 	var sponsor := _box_visual_node(Vector3(0.19, 0.16, 0.018), Vector3(0.055, -0.06, -0.226), Color(0.9, 0.93, 1.0))
 	avatar_torso.add_child(sponsor)
@@ -2266,7 +2267,9 @@ func _handle_vr_controls(delta: float) -> void:
 				map_selected = MAP_MENU_ITEMS.find(active_map)
 				if map_selected < 0:
 					map_selected = 0
-				vr_menu_card_items = ["MAIN STADIUM", "TRAINING GROUND", "CHRISTMAS CUP", "BACK", "", "", "", "", "", ""]
+				vr_menu_card_items = ["", "", "", "", "", "", "", "", "", ""]
+				for i in range(MAP_MENU_ITEMS.size()):
+					vr_menu_card_items[i] = MAP_MENU_ITEMS[i]
 				for i in range(vr_menu_cards.size()):
 					var map_card_label := vr_menu_cards[i].get_child(0) as Label3D
 					map_card_label.text = vr_menu_card_items[i]
