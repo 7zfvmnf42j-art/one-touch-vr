@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs>
+ <path id="topArc" d="M 72,256 A 184,184 0 0,1 440,256"/>
+ <path id="bottomArc" d="M 440,256 A 184,184 0 0,1 72,256"/>
+</defs>
+<circle cx="256" cy="256" r="246" fill="#fff"/>
+<circle cx="256" cy="256" r="236" fill="none" stroke="#860037" stroke-width="8"/>
+<circle cx="256" cy="256" r="190" fill="#860037"/>
+<circle cx="256" cy="256" r="174" fill="#fff"/>
+<circle cx="256" cy="256" r="157" fill="#860037"/>
+<text font-family="DejaVu Sans,Arial,sans-serif" font-size="48" font-weight="bold" fill="#860037" letter-spacing="1.2"><textPath href="#topArc" startOffset="50%" text-anchor="middle">CHELMSFORD CITY</textPath></text>
+<text font-family="DejaVu Sans,Arial,sans-serif" font-size="43" font-weight="bold" fill="#860037" letter-spacing="1"><textPath href="#bottomArc" startOffset="50%" text-anchor="middle">FOOTBALL CLUB</textPath></text>
+<circle cx="46" cy="256" r="7" fill="#860037"/><circle cx="466" cy="256" r="7" fill="#860037"/>
+<!-- shield -->
+<path d="M175 150 H337 V300 Q256 370 175 300 Z" fill="#fff" stroke="#860037" stroke-width="8"/>
+<path d="M185 160 H327 V292 Q256 351 185 292 Z" fill="#860037"/>
+<!-- two heraldic lions, simplified as original vector silhouettes -->
+<g fill="#fff" stroke="#fff" stroke-width="3" stroke-linejoin="round">
+ <path d="M205 181 l17 -10 13 7 8 16 -8 12 -10 -4 -7 14 -11 -3 5 -17 -10 -7z"/>
+ <path d="M307 181 l-17 -10 -13 7 -8 16 8 12 10 -4 7 14 11 -3 -5 -17 10 -7z"/>
+ <path d="M228 202 l-5 28 14 9 14 -8 -5 -28z"/>
+ <path d="M284 202 l-5 28 14 9 14 -8 -5 -28z"/>
+</g>
+<path d="M190 257 Q218 246 246 257 T302 257 T322 257 L322 278 Q294 268 266 278 T210 278 T190 278Z" fill="#fff"/>
+<path d="M190 281 Q218 270 246 281 T302 281 T322 281 L322 299 Q294 289 266 299 T210 299 T190 299Z" fill="#fff"/>
+<!-- bridge arches -->
+<path d="M205 241 V263 Q221 244 237 263 V241 Q221 223 205 241 M275 241 V263 Q291 244 307 263 V241 Q291 223 275 241" fill="#860037"/>
+<!-- nautical emblem and crossed staffs -->
+<g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round">
+ <path d="M222 142 L290 111 M290 142 L222 111 M256 111 V91"/>
+ <circle cx="256" cy="101" r="13"/>
+ <path d="M231 145 H281 M239 137 L273 137"/>
+</g>
+<!-- motto banner -->
+<path d="M166 340 Q256 380 346 340 L330 374 Q256 405 182 374Z" fill="#860037" stroke="#fff" stroke-width="4"/>
+<text x="256" y="370" text-anchor="middle" font-family="DejaVu Sans,Arial,sans-serif" font-size="19" font-weight="bold" fill="#fff">MANY MINDS ONE HEART</text>
+</svg>
