@@ -1496,6 +1496,8 @@ func _apply_map_selection(map_name: String) -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	active_map = map_name
+	if pitch_surface:
+		pitch_surface.visible = map_name != "BALLON D'OR CEREMONY"
 	if london_stadium_shell:
 		london_stadium_shell.visible = map_name != "TRAINING GROUND"
 	if pitch_surface and pitch_surface.material_override is StandardMaterial3D:
