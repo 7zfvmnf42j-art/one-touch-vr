@@ -177,23 +177,16 @@ func _ready() -> void:
 	_build_opponent_player()
 	_build_scoreboard()
 	_build_fps_monitor()
-	_build_vr_menu()
 	_apply_graphics_preset()
 	_start_online_services()
 	_set_loading_screen(false)
-	# Force the avatar, starting kit and menu into their initial spawned state.
 	if avatar_root:
 		avatar_root.visible = true
 	_update_avatar_attachment()
 	_apply_selected_item()
-	# Launch into the player hub first; training starts from the menu.
-	menu_open = true
-	if vr_menu:
-		vr_menu.visible = true
+	menu_open = false
 	if score_label:
-		score_label.text = "ONE TOUCH  |  PLAYER HUB\nLocker room\nChoose your kit, then start training."
-
-
+		score_label.text = "ONE TOUCH  |  TRAINING\\nMove: left stick  |  Turn: right stick\\nMove each controller to move its matching foot."
 func _start_online_services() -> void:
 	online_http = HTTPRequest.new()
 	online_http.timeout = 15.0
@@ -1073,71 +1066,6 @@ func _cylinder_visual(at: Vector3, top_radius: float, bottom_radius: float, heig
 	visual.material_override = mat
 	return visual
 
-func _build_vr_menu() -> void:
-	vr_menu = Node3D.new()
-	vr_menu.name = "WorldSpaceVRHub"
-	add_child(vr_menu)
-	vr_menu.global_transform = xr_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, -0.04, -1.75))
-	_build_vr_lobby_environment()
-	var panel := MeshInstance3D.new()
-	var panel_mesh := BoxMesh.new()
-	panel_mesh.size = Vector3(3.45, 4.0, 0.05)
-	panel.mesh = panel_mesh
-	var panel_mat := StandardMaterial3D.new()
-	panel_mat.albedo_color = Color(0.012, 0.026, 0.044, 0.985)
-	panel_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	panel_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	panel.material_override = panel_mat
-	vr_menu.add_child(panel)
-	for edge in [-1.0, 1.0]:
-		var trim := _box_visual_node(Vector3(0.025, 3.8, 0.018), Vector3(edge * 1.69, 0.0, -0.045), Color(0.025, 0.48, 0.88))
-		vr_menu.add_child(trim)
-	var header_backplate := _box_visual_node(Vector3(3.12, 0.48, 0.025), Vector3(0.0, 1.39, -0.052), Color(0.025, 0.075, 0.12))
-	vr_menu.add_child(header_backplate)
-	var header_line := _box_visual_node(Vector3(3.05, 0.018, 0.02), Vector3(0.0, 1.12, -0.055), Color(0.10, 0.62, 0.92))
-	vr_menu.add_child(header_line)
-	var logo := Sprite3D.new()
-	logo.name = "OneTouchVRLogo"
-	logo.texture = load("res://one_touch_logo.svg") as Texture2D
-	logo.pixel_size = 0.00135
-	logo.position = Vector3(-1.36, 1.43, -0.065)
-	logo.shaded = false
-	vr_menu.add_child(logo)
-	var brand := Label3D.new()
-	brand.name = "OneTouchMenuBrand"
-	brand.text = "ONE TOUCH"
-	brand.font_size = 42
-	brand.pixel_size = 0.0015
-	brand.position = Vector3(-0.82, 1.43, -0.07)
-	brand.modulate = Color(0.96, 0.98, 1.0)
-	brand.shaded = false
-	vr_menu.add_child(brand)
-	var subtitle := Label3D.new()
-	subtitle.name = "OneTouchMenuSubtitle"
-	subtitle.text = "VR FOOTBALL  •  PLAYER HUB"
-	subtitle.font_size = 19
-	subtitle.pixel_size = 0.00145
-	subtitle.position = Vector3(-1.42, 1.20, -0.07)
-	subtitle.modulate = Color(0.42, 0.72, 0.92)
-	subtitle.shaded = false
-	vr_menu.add_child(subtitle)
-	menu_label = Label3D.new()
-	menu_label.name = "OneTouchMenuStatus"
-	menu_label.position = Vector3(-1.43, 0.91, -0.11)
-	menu_label.font_size = 23
-	menu_label.pixel_size = 0.0015
-	menu_label.modulate = Color(0.91, 0.95, 1.0)
-	menu_label.shaded = false
-	menu_label.no_depth_test = true
-	vr_menu.add_child(menu_label)
-	_build_physical_menu_cards()
-	_build_trophy_room_display()
-	_update_menu_text()
-	menu_open = true
-	vr_menu.visible = true
-
-
-
 func _build_trophy_room_display() -> void:
 	# Original low-poly football awards built from Godot primitives.
 	# These are original One Touch designs, not exact branded trophy replicas.
@@ -1507,135 +1435,6 @@ func _capture_photo() -> void:
 	menu_open = was_visible
 	_update_menu_text()
 
-func _build_vr_lobby_environment() -> void:
-	# A small physical changing-room space around the hub; these are world
-	# objects, not a screen overlay, so players can look around them in VR.
-	var floor := _box_visual_node(Vector3(5.2, 0.12, 4.2), Vector3(0, -1.12, 0.85), Color(0.035, 0.055, 0.075))
-	floor.name = "VRLobbyFloor"
-	vr_menu.add_child(floor)
-	var back_wall := _box_visual_node(Vector3(5.2, 3.2, 0.12), Vector3(0, 0.48, 1.95), Color(0.018, 0.035, 0.06))
-	back_wall.name = "VRLobbyBackWall"
-	vr_menu.add_child(back_wall)
-	var left_wall := _box_visual_node(Vector3(0.12, 3.2, 4.0), Vector3(-2.55, 0.48, 0.0), Color(0.025, 0.045, 0.07))
-	vr_menu.add_child(left_wall)
-	var right_wall := _box_visual_node(Vector3(0.12, 3.2, 4.0), Vector3(2.55, 0.48, 0.0), Color(0.025, 0.045, 0.07))
-	vr_menu.add_child(right_wall)
-	var floor_line := _box_visual_node(Vector3(4.8, 0.018, 0.035), Vector3(0, -1.045, -0.35), Color(0.04, 0.42, 0.72))
-	vr_menu.add_child(floor_line)
-	var ceiling_strip := _box_visual_node(Vector3(3.4, 0.035, 0.12), Vector3(0, 1.72, 0.65), Color(0.05, 0.48, 0.82))
-	vr_menu.add_child(ceiling_strip)
-func _build_physical_menu_cards() -> void:
-	# Eight large, physical menu tiles arranged as a two-row VR control deck.
-	var card_positions := [
-		Vector3(-0.83, 0.43, -0.075), Vector3(0.83, 0.43, -0.075),
-		Vector3(-0.83, -0.12, -0.075), Vector3(0.83, -0.12, -0.075),
-		Vector3(-0.83, -0.67, -0.075), Vector3(0.83, -0.67, -0.075),
-		Vector3(-0.83, -1.22, -0.075), Vector3(0.83, -1.22, -0.075),
-		Vector3(-0.83, -1.77, -0.075), Vector3(0.83, -1.77, -0.075)
-	]
-	for i in range(vr_menu_card_items.size()):
-		var card := MeshInstance3D.new()
-		var card_mesh := BoxMesh.new()
-		card_mesh.size = Vector3(1.55, 0.45, 0.055)
-		card.mesh = card_mesh
-		card.position = card_positions[i]
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.018, 0.043, 0.070)
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		card.material_override = mat
-		vr_menu.add_child(card)
-		var card_accent := _box_visual_node(Vector3(0.035, 0.34, 0.018), Vector3(-0.735, 0.0, -0.039), Color(0.08, 0.58, 0.88))
-		card.add_child(card_accent)
-		var text_label := Label3D.new()
-		text_label.text = "›  " + vr_menu_card_items[i]
-		text_label.font_size = 40
-		text_label.pixel_size = 0.00165
-		text_label.position = Vector3(-0.72, -0.11, -0.036)
-		text_label.modulate = Color(0.96, 0.98, 1.0)
-		card.add_child(text_label)
-		vr_menu_cards.append(card)
-	vr_menu_pointer = MeshInstance3D.new()
-	var pointer_mesh := SphereMesh.new()
-	pointer_mesh.radius = 0.035
-	pointer_mesh.height = 0.07
-	vr_menu_pointer.mesh = pointer_mesh
-	var pointer_mat := StandardMaterial3D.new()
-	pointer_mat.albedo_color = Color(0.15, 0.85, 1.0)
-	pointer_mat.emission_enabled = true
-	pointer_mat.emission = Color(0.05, 0.55, 0.9)
-	vr_menu_pointer.material_override = pointer_mat
-	vr_menu_pointer.visible = false
-	vr_menu.add_child(vr_menu_pointer)
-	vr_menu_pointer_beam = MeshInstance3D.new()
-	var beam_mesh := CylinderMesh.new()
-	beam_mesh.top_radius = 0.004
-	beam_mesh.bottom_radius = 0.006
-	beam_mesh.height = 1.0
-	vr_menu_pointer_beam.mesh = beam_mesh
-	var beam_mat := StandardMaterial3D.new()
-	beam_mat.albedo_color = Color(0.12, 0.78, 1.0, 0.82)
-	beam_mat.emission_enabled = true
-	beam_mat.emission = Color(0.04, 0.35, 0.65)
-	beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	vr_menu_pointer_beam.material_override = beam_mat
-	vr_menu_pointer_beam.visible = false
-	vr_menu.add_child(vr_menu_pointer_beam)
-
-func _update_vr_menu_pointer() -> void:
-	pointer_hovered_item = -1
-	if not menu_open or right_controller == null or vr_menu_cards.is_empty():
-		if vr_menu_pointer:
-			vr_menu_pointer.visible = false
-		if vr_menu_pointer_beam:
-			vr_menu_pointer_beam.visible = false
-		return
-	# Cast from the right controller's forward axis onto the front face of the
-	# menu tiles. The beam and end-dot are both drawn in menu-local space.
-	var local_origin := vr_menu.to_local(right_controller.global_position)
-	var local_direction := vr_menu.global_basis.inverse() * (-right_controller.global_transform.basis.z)
-	if absf(local_direction.z) < 0.0001:
-		vr_menu_pointer.visible = false
-		vr_menu_pointer_beam.visible = false
-		return
-	var distance := (-0.105 - local_origin.z) / local_direction.z
-	if distance <= 0.0:
-		vr_menu_pointer.visible = false
-		vr_menu_pointer_beam.visible = false
-		return
-	var hit := local_origin + local_direction * distance
-	var panel_hit := hit.x >= -1.62 and hit.x <= 1.62 and hit.y >= -1.98 and hit.y <= 1.92
-	vr_menu_pointer.position = Vector3(hit.x, hit.y, -0.125)
-	vr_menu_pointer.visible = panel_hit
-	vr_menu_pointer_beam.visible = panel_hit
-	if panel_hit:
-		var beam_vector := Vector3(hit.x, hit.y, -0.105) - local_origin
-		var beam_length := beam_vector.length()
-		vr_menu_pointer_beam.position = local_origin + beam_vector * 0.5
-		vr_menu_pointer_beam.basis = Basis(Quaternion(Vector3.UP, beam_vector.normalized()))
-		vr_menu_pointer_beam.scale = Vector3.ONE * Vector3(1.0, beam_length, 1.0)
-	var card_positions := [
-		Vector3(-0.83, 0.43, 0), Vector3(0.83, 0.43, 0),
-		Vector3(-0.83, -0.12, 0), Vector3(0.83, -0.12, 0),
-		Vector3(-0.83, -0.67, 0), Vector3(0.83, -0.67, 0),
-		Vector3(-0.83, -1.22, 0), Vector3(0.83, -1.22, 0),
-		Vector3(-0.83, -1.77, 0), Vector3(0.83, -1.77, 0)
-	]
-	for i in range(card_positions.size()):
-		var p: Vector3 = card_positions[i]
-		var over := panel_hit and absf(hit.x - p.x) <= 0.775 and absf(hit.y - p.y) <= 0.225
-		if over and vr_menu_cards[i].visible:
-			pointer_hovered_item = i
-			if map_select_open:
-				map_selected = i
-			elif multiplayer_open:
-				multiplayer_selected = i
-			else:
-				selected_item = SHOP_ITEMS.find(vr_menu_card_items[i])
-				if selected_item < 0:
-					selected_item = 0
-	_refresh_menu_cards()
-
 func _build_locker_display() -> void:
 	# Compact 3D changing-room dressing around the floating menu.
 	var locker_body := _box_visual_node(Vector3(0.48, 1.28, 0.30), Vector3(1.18, 0.02, 0.16), Color(0.035, 0.055, 0.09))
@@ -1768,142 +1567,8 @@ func _save_radio_favourites() -> void:
 	config.set_value("radio", "favourites", radio_favourites)
 	config.save("user://player_profile.cfg")
 
-func _position_vr_menu_in_front_of_camera() -> void:
-	if vr_menu == null or xr_camera == null:
-		return
-	# The Quest camera pose can become valid after _ready(). Reposition the
-	# hub from the live headset transform so it never stays stranded at origin.
-	vr_menu.global_transform = xr_camera.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.0, -0.02, -1.65))
-	# Keep the complete hub inside a comfortable Quest field of view. The old\n	# 3.45 x 4 metre panel filled the view and made its cards/text overlap.\n	vr_menu.scale = Vector3(0.48, 0.48, 0.48)
-	vr_menu.visible = true
-
 func _update_menu_text() -> void:
-	if menu_label == null:
-		return
-	if trophy_room_open:
-		menu_label.position = Vector3(-1.43, 0.91, -0.11)
-		menu_label.font_size = 23
-		menu_label.pixel_size = 0.0015
-		menu_label.text = "ONE TOUCH  |  FOOTBALL AWARDS HALL\n\n%s\nDISPLAY %d / %d\n\nGRIP: LIFT / RELEASE TROPHY\nLEFT STICK: BROWSE AWARDS\nRIGHT TRIGGER: BACK TO HUB" % [TROPHY_NAMES[trophy_selected], trophy_selected + 1, TROPHY_NAMES.size()]
-		return
-	if admin_open:
-		var admin_lines := ""
-		for i in range(ADMIN_ACTIONS.size()):
-			admin_lines += ("▶ " if i == admin_selected else "   ") + ADMIN_ACTIONS[i] + "\n"
-		menu_label.position = Vector3(-1.46, 0.94, -0.105)
-		menu_label.font_size = 27
-		menu_label.text = "ONE TOUCH  |  OWNER PANEL\n\nOWNER ID: A-001\nSIGNED-IN PLAYER: %s\n\n%s\n\nLOCAL PROFILE TOOLS ONLY.\nONLINE GIFTING NEEDS SERVER-SIDE OWNER VERIFICATION." % [player_id, admin_lines]
-		return
-	if bundle_open:
-		var bundle_lines := ""
-		for i in range(BUNDLE_NAMES.size()):
-			bundle_lines += ("▶ " if i == selected_bundle else "   ") + BUNDLE_NAMES[i] + "  " + BUNDLE_PRICES[i] + "\n"
-		var bundle_colour: Color = [Color(0.08, 0.24, 0.32), Color(0.12, 0.18, 0.48), Color(0.58, 0.045, 0.08), Color(0.55, 0.38, 0.08)][selected_bundle]
-		if shop_preview_torso and shop_preview_torso.material_override is StandardMaterial3D:
-			(shop_preview_torso.material_override as StandardMaterial3D).albedo_color = bundle_colour
-		if shop_preview_head and shop_preview_head.material_override is StandardMaterial3D:
-			(shop_preview_head.material_override as StandardMaterial3D).albedo_color = [Color(0.66, 0.43, 0.30), Color(0.72, 0.52, 0.38), Color(0.48, 0.31, 0.23), Color(0.78, 0.58, 0.43)][selected_bundle]
-		if shop_preview_hair and shop_preview_hair.material_override is StandardMaterial3D:
-			(shop_preview_hair.material_override as StandardMaterial3D).albedo_color = [Color(0.035, 0.03, 0.025), Color(0.12, 0.075, 0.045), Color(0.035, 0.035, 0.04), Color(0.78, 0.62, 0.22)][selected_bundle]
-		menu_label.position = Vector3(-1.46, 0.94, -0.105)
-		menu_label.font_size = 27
-		menu_label.pixel_size = 0.00155
-		menu_label.text = "ONE TOUCH  |  BUNDLE STORE\n\n%s\n\n%s\n\nCONTENTS\n%s\n\nLEFT STICK: browse bundles\nRIGHT TRIGGER: view checkout\n\nSTORE CHECKOUT: NOT CONNECTED" % [bundle_lines, BUNDLE_NAMES[selected_bundle] + "  " + BUNDLE_PRICES[selected_bundle], BUNDLE_CONTENTS[selected_bundle]]
-		return
-	if radio_open:
-		var artist_lines := ""
-		for i in range(RADIO_ARTISTS.size()):
-			var artist: String = RADIO_ARTISTS[i]
-			var favourite := radio_favourites.has(artist)
-			artist_lines += ("▶ " if i == radio_selected_artist else "   ") + artist + ("  ★" if favourite else "") + "\n"
-		menu_label.position = Vector3(-1.46, 0.94, -0.105)
-		menu_label.font_size = 30
-		menu_label.pixel_size = 0.00165
-		menu_label.text = "ONE TOUCH RADIO\n\nFAVOURITE ARTISTS\n%s\nTRIGGER: add / remove favourite\n\nAPPLE MUSIC: NOT CONNECTED\nQuest playback integration still needs a supported native bridge." % artist_lines
-		return
-	if map_select_open:
-		var map_lines := ""
-		for i in range(MAP_MENU_ITEMS.size()):
-			map_lines += ("▶ " if i == map_selected else "   ") + MAP_MENU_ITEMS[i] + "\n"
-		var map_descriptions := {
-			"MAIN STADIUM": "Full stadium bowl, crowd and match goals.",
-			"TRAINING GROUND": "Open practice space with cones and mini-goals.",
-			"CHRISTMAS CUP": "Winter pitch theme with festive decorations and snow."
-		}
-		var preview_name: String = MAP_MENU_ITEMS[map_selected]
-		menu_label.position = Vector3(-1.46, 0.94, -0.105)
-		menu_label.font_size = 27
-		menu_label.text = "ONE TOUCH  |  MAP SELECT\n\n%s\n\nPREVIEW: %s\n%s\n\nLEFT STICK: choose  •  TRIGGER: load map" % [map_lines, preview_name, str(map_descriptions.get(preview_name, "Return to the player hub."))]
-		_refresh_menu_cards()
-		return
-	if multiplayer_open:
-		var multiplayer_lines := ""
-		for i in range(MULTIPLAYER_MENU_ITEMS.size()):
-			multiplayer_lines += ("▶ " if i == multiplayer_selected else "   ") + MULTIPLAYER_MENU_ITEMS[i] + "\n"
-		menu_label.position = Vector3(-1.46, 0.94, -0.105)
-		menu_label.font_size = 29
-		menu_label.text = "ONE TOUCH  |  MULTIPLAYER\n\nPLAY WITH YOUR FRIENDS\n\n%s\nONLINE: %s\n\nCreate a room first. Your friend selects JOIN ROOM to enter the waiting room.\n\nLEFT STICK: choose  •  TRIGGER: select" % [multiplayer_lines, online_status]
-		_refresh_menu_cards()
-		return
-	if name_editor_open:
-		var key_list := ""
-		for i in range(NAME_KEYS.size()):
-			key_list += ("▶ " if i == name_char_index else "   ") + NAME_KEYS[i] + ("   " if i % 4 != 3 else "\n")
-		menu_label.text = "ONE TOUCH  |  EDIT PLAYER NAME\n\nNAME: %s_\n\n%s\n\nLEFT STICK: choose key\nRIGHT TRIGGER: enter key\nSAVE to finish" % [name_draft, key_list]
-		return
-	if cc_badges_open:
-		menu_label.text = "ONE TOUCH  |  CREATOR BADGES\n\nBRONZE  |  SILVER  |  GOLD\nPLATINUM  |  DIAMOND  |  EMERALD\n\nApply for CC review using your Player ID.\nStaff review every application.\nVERIFIED is separate from CC.\nRIGHT TRIGGER: back"
-		return
-	if not menu_notice.is_empty():
-		menu_label.text = "ONE TOUCH  |  INFORMATION\n\n" + menu_notice + "\n\nRIGHT TRIGGER: back"
-		return
-	if tutorial_step >= 0:
-		var step_index := clampi(tutorial_step, 0, TUTORIAL_STEPS.size() - 1)
-		menu_label.text = "ONE TOUCH  |  HOW TO PLAY\nPLAYER ID: %s\n\nSTEP %d / %d\n%s\n\nRIGHT TRIGGER: next step\nMENU BUTTON: exit tutorial" % [player_id, step_index + 1, TUTORIAL_STEPS.size(), TUTORIAL_STEPS[step_index]]
-		return
-	if creator_open:
-		var creator_list := ""
-		for i in range(CREATOR_TYPES.size()):
-			var prefix := "▶ " if i == creator_selected else "   "
-			creator_list += prefix + CREATOR_TYPES[i] + "\n"
-		menu_label.text = "ONE TOUCH VR  |  TEAM AI CREATOR\n\nCreate designs for your own team.\nTeam ownership will be required.\n\n%s\n\nSTATUS: %s\n\nAI generation will activate\nafter the secure AI service is connected.\nLEFT STICK: browse\nMENU BUTTON: back / close" % [creator_list, creator_status]
-		return
-	var current_item: String = SHOP_ITEMS[selected_item]
-	menu_label.position = Vector3(-1.43, 0.91, -0.11)
-	menu_label.font_size = 22
-	menu_label.pixel_size = 0.0015
-	menu_label.position = Vector3(-1.43, 0.91, -0.11)
-	var current_section := current_item
-	if current_item in ["Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots"]:
-		current_section = "LOCKER / SHOP"
-	elif current_item.begins_with("GRAPHICS:") or current_item.begins_with("TURN COMFORT:") or current_item.begins_with("AUDIO:"):
-		current_section = "SETTINGS"
-	elif current_item.begins_with("MAP:"):
-		current_section = "MAP SELECT"
-	menu_label.text = "%s  •  %d OVR\n%s  |  %s" % [player_name.to_upper(), profile_rating, player_id, current_section]
-	_refresh_menu_cards()
-
-func _refresh_menu_cards() -> void:
-	if vr_menu_cards.is_empty():
-		return
-	var active_card := -1
-	if map_select_open:
-		active_card = map_selected
-	elif multiplayer_open:
-		active_card = multiplayer_selected
-	elif selected_item >= 0 and selected_item < SHOP_ITEMS.size():
-		active_card = vr_menu_card_items.find(SHOP_ITEMS[selected_item])
-	for i in range(vr_menu_cards.size()):
-		var card := vr_menu_cards[i]
-		var material := card.material_override as StandardMaterial3D
-		if material == null:
-			continue
-		var is_active := i == active_card
-		var is_hovered := i == pointer_hovered_item
-		material.albedo_color = Color(0.06, 0.48, 0.68) if is_hovered else (Color(0.035, 0.26, 0.40) if is_active else Color(0.018, 0.052, 0.082))
-		material.emission_enabled = is_active or is_hovered
-		material.emission = Color(0.015, 0.13, 0.20) if is_active or is_hovered else Color.BLACK
-
+	# Kept as a no-op for older online/profile callbacks. The old menu UI is removed.
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
 	preview.name = "ShopPlayerPreview"
@@ -1981,324 +1646,14 @@ func _handle_vr_controls(delta: float) -> void:
 	if not xr_active or left_controller == null or right_controller == null:
 		_update_avatar_attachment()
 		return
-	var menu_pressed := left_controller.is_button_pressed(&"ax_button") or left_controller.is_button_pressed(&"by_button") or right_controller.is_button_pressed(&"ax_button") or right_controller.is_button_pressed(&"by_button")
-	if menu_pressed and not menu_was_pressed:
-		if menu_open and bundle_open:
-			bundle_open = false
-		if menu_open and radio_open:
-			radio_open = false
-			_update_menu_text()
-		menu_open = not menu_open
-		if menu_open:
-			_position_vr_menu_in_front_of_camera()
-		vr_menu.visible = menu_open
-	menu_was_pressed = menu_pressed
 	_update_avatar_attachment()
-	_update_vr_menu_pointer()
-	var trigger_pressed := right_controller.get_float(&"trigger") > 0.65
-	if menu_open and trophy_room_open:
-		_update_trophy_grab()
 	var stick := left_controller.get_vector2(&"primary")
 	var turn_stick := right_controller.get_vector2(&"primary")
-	if menu_open:
-		menu_nav_cooldown = maxf(0.0, menu_nav_cooldown - delta)
-		if menu_nav_cooldown <= 0.0 and admin_open and absf(stick.y) > 0.65:
-			admin_selected = posmod(admin_selected + (-1 if stick.y > 0.0 else 1), ADMIN_ACTIONS.size())
-			menu_nav_cooldown = 0.22
-			_update_menu_text()
-		elif menu_nav_cooldown <= 0.0 and bundle_open and absf(stick.y) > 0.65:
-			selected_bundle = posmod(selected_bundle + (-1 if stick.y > 0.0 else 1), BUNDLE_NAMES.size())
-			menu_nav_cooldown = 0.22
-			_update_menu_text()
-		elif menu_nav_cooldown <= 0.0 and radio_open and absf(stick.y) > 0.65:
-			radio_selected_artist = posmod(radio_selected_artist + (-1 if stick.y > 0.0 else 1), RADIO_ARTISTS.size())
-			menu_nav_cooldown = 0.22
-			_update_menu_text()
-		elif menu_nav_cooldown <= 0.0 and name_editor_open and (absf(stick.x) > 0.65 or absf(stick.y) > 0.65):
-			name_char_index = posmod(name_char_index + (1 if stick.x > 0.65 or stick.y > 0.65 else -1), NAME_KEYS.size())
-			menu_nav_cooldown = 0.18
-			_update_menu_text()
-		elif menu_nav_cooldown <= 0.0 and trophy_room_open and absf(stick.y) > 0.65:
-			trophy_selected = posmod(trophy_selected + (-1 if stick.y > 0.0 else 1), TROPHY_NAMES.size())
-			menu_nav_cooldown = 0.22
-			_update_trophy_room_display()
-			_update_menu_text()
-		elif menu_nav_cooldown <= 0.0 and map_select_open and absf(stick.y) > 0.65:
-			map_selected = posmod(map_selected + (-1 if stick.y > 0.0 else 1), MAP_MENU_ITEMS.size())
-			menu_nav_cooldown = 0.22
-			_update_menu_text()
-		elif menu_nav_cooldown <= 0.0 and multiplayer_open and absf(stick.y) > 0.65:
-			multiplayer_selected = posmod(multiplayer_selected + (-1 if stick.y > 0.0 else 1), MULTIPLAYER_MENU_ITEMS.size())
-			menu_nav_cooldown = 0.22
-			_update_menu_text()
-		elif menu_nav_cooldown <= 0.0 and absf(stick.y) > 0.65:
-			if creator_open:
-				creator_selected = posmod(creator_selected + (-1 if stick.y > 0.0 else 1), CREATOR_TYPES.size())
-			else:
-				selected_item = posmod(selected_item + (-1 if stick.y > 0.0 else 1), SHOP_ITEMS.size())
-			menu_nav_cooldown = 0.22
-			_update_menu_text()
-		if trigger_pressed and not trigger_was_pressed and (trophy_room_open or not vr_menu_pointer.visible or pointer_hovered_item >= 0):
-			if pointer_hovered_item >= 0:
-				if map_select_open:
-					map_selected = pointer_hovered_item
-				elif multiplayer_open:
-					multiplayer_selected = pointer_hovered_item
-				else:
-					selected_item = SHOP_ITEMS.find(vr_menu_card_items[pointer_hovered_item])
-			if trophy_room_open:
-				if held_trophy != null:
-					held_trophy.reparent(trophy_room_root, true)
-					if held_trophy_index >= 0 and held_trophy_index < trophy_home_transforms.size():
-						held_trophy.transform = trophy_home_transforms[held_trophy_index]
-					held_trophy = null
-					held_trophy_controller = null
-					held_trophy_index = -1
-				trophy_room_open = false
-				if trophy_room_root:
-					trophy_room_root.visible = false
-				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TROPHY ROOM", "MAP SELECT", "CAMERA"]
-				for i in range(vr_menu_cards.size()):
-					(vr_menu_cards[i].get_child(0) as Label3D).text = vr_menu_card_items[i]
-					vr_menu_cards[i].visible = true
-				_update_menu_text()
-			elif map_select_open:
-				var chosen_map_item: String = MAP_MENU_ITEMS[map_selected]
-				map_select_open = false
-				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TROPHY ROOM", "MAP SELECT", "CAMERA"]
-				for i in range(vr_menu_cards.size()):
-					(vr_menu_cards[i].get_child(0) as Label3D).text = vr_menu_card_items[i]
-					vr_menu_cards[i].visible = true
-				if chosen_map_item != "BACK":
-					_apply_map_selection(chosen_map_item)
-				else:
-					_update_menu_text()
-			elif multiplayer_open:
-				var chosen_multiplayer_item = str(MULTIPLAYER_MENU_ITEMS[multiplayer_selected])
-				multiplayer_open = false
-				vr_menu_card_items = ["PLAY", "MULTIPLAYER", "PLAY TRAINING", "LOCKER", "PROFILE", "SETTINGS", "SHOP", "TROPHY ROOM", "MAP SELECT", "CAMERA"]
-				for i in range(vr_menu_cards.size()):
-					(vr_menu_cards[i].get_child(0) as Label3D).text = vr_menu_card_items[i]
-					vr_menu_cards[i].visible = true
-				if chosen_multiplayer_item == "CREATE ROOM":
-					_create_online_server()
-				elif chosen_multiplayer_item == "JOIN ROOM":
-					_join_online_server()
-				else:
-					_update_menu_text()
-			elif admin_open:
-				var admin_action: String = ADMIN_ACTIONS[admin_selected]
-				match admin_action:
-					"UNLOCK ALL COSMETICS":
-						owner_cosmetics_unlocked = true
-						var admin_profile := ConfigFile.new()
-						admin_profile.load("user://player_profile.cfg")
-						admin_profile.set_value("owner", "all_cosmetics_unlocked", true)
-						admin_profile.save("user://player_profile.cfg")
-						menu_notice = "ALL COSMETICS MARKED AS UNLOCKED ON THIS DEVICE."
-					"SET RATING TO 99":
-						profile_rating = 99
-						var rating_save := ConfigFile.new()
-						rating_save.load("user://player_profile.cfg")
-						rating_save.set_value("player", "rating", 99)
-						rating_save.save("user://player_profile.cfg")
-						menu_notice = "PLAYER RATING SET TO 99 ON THIS DEVICE."
-					"GIVE OWNER BADGE":
-						owner_badge_enabled = true
-						var badge_save := ConfigFile.new()
-						badge_save.load("user://player_profile.cfg")
-						badge_save.set_value("owner", "badge", true)
-						badge_save.save("user://player_profile.cfg")
-						menu_notice = "OWNER BADGE ENABLED ON THIS DEVICE."
-					"BACK":
-						admin_open = false
-						menu_notice = ""
-				_update_menu_text()
-			elif bundle_open:
-				menu_notice = "PURCHASES ARE NOT ENABLED YET.\nNo money has been taken. The bundle is preview-only until a secure platform store checkout is connected."
-				_update_menu_text()
-			elif radio_open:
-				var artist: String = RADIO_ARTISTS[radio_selected_artist]
-				if radio_favourites.has(artist):
-					radio_favourites.erase(artist)
-				else:
-					radio_favourites.append(artist)
-				_save_radio_favourites()
-				_update_menu_text()
-			elif name_editor_open:
-				var key: String = NAME_KEYS[name_char_index]
-				if key == "SAVE":
-					player_name = name_draft.strip_edges()
-					if player_name.is_empty(): player_name = "Player"
-					var saved_profile := ConfigFile.new()
-					saved_profile.load("user://player_profile.cfg")
-					saved_profile.set_value("player", "name", player_name)
-					saved_profile.save("user://player_profile.cfg")
-					name_editor_open = false
-				elif key == "SPACE":
-					if name_draft.length() < 14: name_draft += " "
-				elif key == "DELETE":
-					name_draft = name_draft.substr(0, max(0, name_draft.length() - 1))
-				else:
-					if name_draft.length() < 14: name_draft += key
-				_update_menu_text()
-			elif cc_badges_open or not menu_notice.is_empty():
-				cc_badges_open = false
-				menu_notice = ""
-				_update_menu_text()
-			elif tutorial_step >= 0:
-				tutorial_step += 1
-				if tutorial_step >= TUTORIAL_STEPS.size():
-					tutorial_step = -1
-				_update_menu_text()
-			elif creator_open:
-				creator_status = "AI service connection required"
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "TROPHY ROOM":
-				trophy_room_open = true
-				trophy_selected = 0
-				if trophy_room_root:
-					trophy_room_root.visible = true
-				for i in range(vr_menu_cards.size()):
-					vr_menu_cards[i].visible = false
-				pointer_hovered_item = -1
-				_update_trophy_room_display()
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "BUNDLES":
-				bundle_open = true
-				selected_bundle = 0
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "ONE TOUCH RADIO":
-				radio_open = true
-				radio_selected_artist = 0
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "PLAYER PROFILE" or SHOP_ITEMS[selected_item] == "PROFILE":
-				menu_notice = "PLAYER: %s\nPLAYER ID: %s\nRATING: %d\nGOALS: %d\nChoose EDIT NAME to change your name." % [player_name, player_id, profile_rating, score]
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "EDIT NAME":
-				name_draft = player_name
-				name_char_index = 0
-				name_editor_open = true
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "SETTINGS":
-				selected_item = SHOP_ITEMS.find("GRAPHICS: HIGH")
-				menu_notice = ""
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item].begins_with("MAP: "):
-				_apply_map_selection(SHOP_ITEMS[selected_item].trim_prefix("MAP: "))
-			elif SHOP_ITEMS[selected_item] == "GRAPHICS: HIGH" or SHOP_ITEMS[selected_item] == "GRAPHICS: PERFORMANCE":
-				graphics_mode = "HIGH" if SHOP_ITEMS[selected_item] == "GRAPHICS: HIGH" else "PERFORMANCE"
-				_apply_graphics_preset()
-				menu_notice = "Graphics preset changed to " + graphics_mode + ". Performance mode reduces crowd detail, particles and dynamic lighting."
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "TURN COMFORT: SMOOTH" or SHOP_ITEMS[selected_item] == "TURN COMFORT: SNAP":
-				snap_turn = SHOP_ITEMS[selected_item] == "TURN COMFORT: SNAP"
-				menu_notice = "Turn comfort set to " + ("SNAP" if snap_turn else "SMOOTH") + "."
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "AUDIO: ON" or SHOP_ITEMS[selected_item] == "AUDIO: OFF":
-				audio_enabled = not audio_enabled
-				menu_notice = "Audio preference set to " + ("ON" if audio_enabled else "OFF") + ". Audio controls will apply when sound is added."
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "CC BADGES":
-				cc_badges_open = true
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "VERIFIED BADGE":
-				menu_notice = "VERIFIED IS STAFF-REVIEWED. It is separate from CC status and is not automatically awarded."
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "MULTIPLAYER":
-				multiplayer_open = true
-				multiplayer_selected = 0
-				vr_menu_card_items = ["CREATE ROOM", "JOIN ROOM", "BACK", "", "", "", "", "", "", ""]
-				for i in range(vr_menu_cards.size()):
-					var card_label := vr_menu_cards[i].get_child(0) as Label3D
-					card_label.text = vr_menu_card_items[i]
-					vr_menu_cards[i].visible = i < 3
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "DISCUSSION ROOM":
-				menu_notice = "ONE TOUCH DISCUSSION ROOM\n\nIN-GAME CHAT HUB\nGeneral chat, match talk, competitions, suggestions and announcements.\n\nCHAT SERVICE: NOT CONNECTED YET\nModeration, reports and player safety controls must be connected before live chat is enabled."
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "FRIENDS":
-				menu_notice = "ONE TOUCH FRIENDS\n\nInvite friends using a room code and join their match.\n\nFRIEND LIST / INVITES: NOT CONNECTED YET\nUse MULTIPLAYER to create or join an available room."
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "LEAGUES":
-				menu_notice = "ONE TOUCH LEAGUES\n\nPlayer rankings, teams, fixtures, results and league tables.\n\nLEAGUE SERVICE: NOT CONNECTED YET\nRanked results must be server-verified before they count."
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "CREATOR HUB":
-				creator_open = true
-				creator_selected = 0
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "CREATE ONLINE SERVER":
-				_create_online_server()
-			elif SHOP_ITEMS[selected_item] == "JOIN ONLINE SERVER":
-				_join_online_server()
-			elif SHOP_ITEMS[selected_item] == "CC APPLY":
-				_submit_cc_application()
-			elif SHOP_ITEMS[selected_item] == "ADMIN PANEL":
-				if player_id == "A-001":
-					admin_open = true
-					admin_selected = 0
-					_update_menu_text()
-				else:
-					menu_notice = "OWNER PANEL LOCKED. A-001 IS RESERVED FOR THE VERIFIED OWNER ACCOUNT."
-					_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "HOW TO PLAY":
-				tutorial_step = 0
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "TAKE PHOTO" or SHOP_ITEMS[selected_item] == "CAMERA":
-				_capture_photo()
-			elif SHOP_ITEMS[selected_item] == "PLAY":
-				menu_open = false
-				vr_menu.visible = false
-				match_time = 180.0
-				_reset_ball()
-				score_label.text = "ONE TOUCH  |  KICK-OFF\nMove with the left stick. Turn with the right stick.\nMove each controller to move its matching foot.\nSqueeze that controller's trigger while swinging to kick."
-			elif SHOP_ITEMS[selected_item] == "LOCKER":
-				selected_item = SHOP_ITEMS.find("Default Kit")
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "SHOP":
-				bundle_open = true
-				selected_bundle = 0
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "Default Kit":
-				selected_item = SHOP_ITEMS.find("Default Kit")
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "SETTINGS":
-				selected_item = SHOP_ITEMS.find("GRAPHICS: HIGH")
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "MAP SELECT":
-				map_select_open = true
-				map_selected = MAP_MENU_ITEMS.find(active_map)
-				if map_selected < 0:
-					map_selected = 0
-				vr_menu_card_items = ["", "", "", "", "", "", "", "", "", ""]
-				for i in range(MAP_MENU_ITEMS.size()):
-					vr_menu_card_items[i] = MAP_MENU_ITEMS[i]
-				for i in range(vr_menu_cards.size()):
-					var map_card_label := vr_menu_cards[i].get_child(0) as Label3D
-					map_card_label.text = vr_menu_card_items[i]
-					vr_menu_cards[i].visible = i < MAP_MENU_ITEMS.size()
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "TUTORIAL":
-				tutorial_step = 0
-				_update_menu_text()
-			elif SHOP_ITEMS[selected_item] == "PLAY TRAINING" or SHOP_ITEMS[selected_item] == "START TRAINING":
-				menu_open = false
-				vr_menu.visible = false
-				score_label.text = "ONE TOUCH  |  TRAINING\nGOALS: %d\nMove: left stick  |  Turn: right stick\nSqueeze trigger and swing foot to kick.\nPress A or B to open the menu." % score
-			else:
-				_apply_selected_item()
-		trigger_was_pressed = trigger_pressed
-		return
-	trigger_was_pressed = trigger_pressed
-	# Left stick moves; right stick turns. Ignore controller drift.
 	var move_input := stick
 	if move_input.length() < 0.18:
 		move_input = Vector2.ZERO
 	elif move_input.length() > 1.0:
 		move_input = move_input.normalized()
-
-	# Turn around the headset's floor position rather than the XR origin's
-	# fixed start point. This prevents unwanted sideways movement while turning.
 	var turn_amount := 0.0
 	if snap_turn:
 		snap_turn_cooldown = maxf(0.0, snap_turn_cooldown - delta)
@@ -2317,8 +1672,6 @@ func _handle_vr_controls(delta: float) -> void:
 		var keep_head_position := head_position_before_turn - head_position_after_turn
 		keep_head_position.y = 0.0
 		xr_origin.global_position += keep_head_position
-
-	# OpenXR thumbstick Y is positive when pushed forward. Preserve analog speed.
 	var input_dir := Vector3(move_input.x, 0.0, move_input.y)
 	var head_basis := xr_camera.global_transform.basis
 	var forward := -head_basis.z
@@ -2331,7 +1684,6 @@ func _handle_vr_controls(delta: float) -> void:
 	if move_dir.length() > 0.01:
 		xr_origin.global_position += move_dir * MOVE_SPEED * delta
 	_update_avatar_attachment()
-
 func _update_avatar_attachment() -> void:
 	if avatar_root == null or xr_camera == null:
 		return
@@ -2665,13 +2017,11 @@ func _physics_process(delta: float) -> void:
 	_apply_ball_aerodynamics()
 	left_kick_cooldown = maxf(0.0, left_kick_cooldown - delta)
 	right_kick_cooldown = maxf(0.0, right_kick_cooldown - delta)
-	# Do not let menu-selection presses kick the ball. A short cooldown also
-	# prevents one held trigger from applying a fresh impulse every physics frame.
-	if not menu_open:
-		if _kick_from_foot(left_foot_visual, previous_left, left_controller, left_kick_cooldown, delta):
-			left_kick_cooldown = 0.22
-		if _kick_from_foot(right_foot_visual, previous_right, right_controller, right_kick_cooldown, delta):
-			right_kick_cooldown = 0.22
+	# A short cooldown prevents one held trigger from applying repeated impulses.
+	if _kick_from_foot(left_foot_visual, previous_left, left_controller, left_kick_cooldown, delta):
+		left_kick_cooldown = 0.22
+	if _kick_from_foot(right_foot_visual, previous_right, right_controller, right_kick_cooldown, delta):
+		right_kick_cooldown = 0.22
 	if left_foot_visual:
 		previous_left = left_foot_visual.global_position
 	if right_foot_visual:
@@ -2692,24 +2042,20 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	_update_fps_monitor(delta)
 	_handle_vr_controls(delta)
-	if menu_open:
-		_position_vr_menu_in_front_of_camera()
 	_update_legs_from_player_motion(delta)
-	if not menu_open:
-		_update_goalkeeper(delta)
-		_update_opponent_player(delta)
+	_update_goalkeeper(delta)
+	_update_opponent_player(delta)
 	if not online_room_id.is_empty():
 		network_poll_timer += delta
 		if network_poll_timer >= 0.05:
 			_poll_online_network(network_poll_timer)
 			network_poll_timer = 0.0
-	if not menu_open and match_time > 0.0:
+	if match_time > 0.0:
 		match_time = maxf(0.0, match_time - delta)
 		if score_label:
-			score_label.text = "ONE TOUCH  |  MATCH\nYOU  %d - 0  OPPONENT\n%02d:%02d\nMove: left stick  |  Turn: right stick\nSwing foot + squeeze trigger to shoot" % [score, int(match_time) / 60, int(match_time) % 60]
-		if match_time <= 0.0:
-			score_label.text = "FULL TIME\nYOU  %d - 0  OPPONENT\nPress A/B to open the menu" % score
-
+			score_label.text = "ONE TOUCH  |  MATCH\\nYOU  %d - 0  OPPONENT\\n%02d:%02d\\nMove: left stick  |  Turn: right stick\\nSwing foot + squeeze trigger to shoot" % [score, int(match_time) / 60, int(match_time) % 60]
+		if match_time <= 0.0 and score_label:
+			score_label.text = "FULL TIME\\nYOU  %d - 0  OPPONENT" % score
 func _update_legs_from_player_motion(delta: float) -> void:
 	# The player's legs are not gait-animated. Each boot is positioned only
 	# from its matching tracked controller pose.
