@@ -89,7 +89,7 @@ var multiplayer_selected := 0
 const MULTIPLAYER_MENU_ITEMS := ["CREATE ROOM", "JOIN ROOM", "BACK"]
 var map_select_open := false
 var map_selected := 0
-const MAP_MENU_ITEMS := ["LONDON STADIUM", "TRAINING GROUND", "CHRISTMAS CUP", "BACK"]
+const MAP_MENU_ITEMS := ["LONDON STADIUM", "TRAINING GROUND", "CHRISTMAS CUP", "BALLON D'OR CEREMONY", "BACK"]
 var menu_open := false
 var selected_item := 0
 var menu_was_pressed := false
@@ -1548,9 +1548,66 @@ func _apply_map_selection(map_name: String) -> void:
 				map_decorations.add_child(mini_post)
 			var mini_bar := _box_visual_node(Vector3(2.5, 0.10, 0.10), Vector3(0.0, 1.35, goal_z), Color(0.94, 0.95, 0.9))
 			map_decorations.add_child(mini_bar)
+	if map_name == "BALLON D'OR CEREMONY":
+		_build_ballon_dor_ceremony_map()
 	menu_notice = "MAP SELECTED: " + active_map + "\nThe selected pitch theme is now active."
 	_update_menu_text()
 	_set_loading_screen(false)
+
+
+func _build_ballon_dor_ceremony_map() -> void:
+	# Original One Touch awards-night arena, with an original gold football award.
+	if pitch_surface:
+		pitch_surface.visible = false
+	var runway := _box_visual_node(Vector3(5.0, 0.08, 15.0), Vector3(0.0, 0.045, -4.0), Color(0.025, 0.027, 0.035))
+	map_decorations.add_child(runway)
+	for side in [-1.0, 1.0]:
+		var edge := _box_visual_node(Vector3(0.12, 0.095, 15.0), Vector3(side * 2.42, 0.05, -4.0), Color(0.92, 0.66, 0.16))
+		map_decorations.add_child(edge)
+	var platform := _box_visual_node(Vector3(10.0, 0.48, 5.4), Vector3(0.0, 0.28, -12.0), Color(0.035, 0.04, 0.055))
+	map_decorations.add_child(platform)
+	var trim := _box_visual_node(Vector3(10.05, 0.055, 5.45), Vector3(0.0, 0.53, -12.0), Color(0.92, 0.66, 0.16))
+	map_decorations.add_child(trim)
+	var pedestal := _cylinder_visual(Vector3(0.0, 0.9, -12.0), 0.34, 0.42, 0.84, Color(0.08, 0.085, 0.10))
+	map_decorations.add_child(pedestal)
+	var award_ball := _sphere_visual(Vector3(0.0, 1.82, -12.0), 0.42, Color(0.92, 0.66, 0.16))
+	map_decorations.add_child(award_ball)
+	var title := Label3D.new()
+	title.text = "ONE TOUCH  •  BALLON D'OR NIGHT"
+	title.font_size = 64
+	title.position = Vector3(0.0, 4.2, -15.0)
+	title.pixel_size = 0.012
+	title.modulate = Color(1.0, 0.82, 0.42)
+	title.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	title.outline_size = 10
+	map_decorations.add_child(title)
+	var subtitle := Label3D.new()
+	subtitle.text = "THE WORLD'S BEST PLAYERS"
+	subtitle.font_size = 30
+	subtitle.position = Vector3(0.0, 3.55, -15.0)
+	subtitle.pixel_size = 0.01
+	subtitle.modulate = Color(0.92, 0.94, 0.98)
+	subtitle.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	map_decorations.add_child(subtitle)
+	for side in [-1.0, 1.0]:
+		var post := _box_visual_node(Vector3(0.14, 4.0, 0.14), Vector3(side * 5.0, 2.0, -14.5), Color(0.92, 0.66, 0.16))
+		map_decorations.add_child(post)
+	var arch := _box_visual_node(Vector3(10.1, 0.14, 0.14), Vector3(0.0, 4.0, -14.5), Color(0.92, 0.66, 0.16))
+	map_decorations.add_child(arch)
+	for side in [-1.0, 1.0]:
+		var light := OmniLight3D.new()
+		light.position = Vector3(side * 4.0, 5.0, -10.0)
+		light.light_color = Color(1.0, 0.78, 0.38)
+		light.light_energy = 1.6
+		light.omni_range = 13.0
+		map_decorations.add_child(light)
+	if xr_origin:
+		xr_origin.position = Vector3(0.0, 0.0, 5.0)
+	if ball:
+		ball.global_position = Vector3(0.0, 0.12, 1.5)
+		ball.linear_velocity = Vector3.ZERO
+		ball.angular_velocity = Vector3.ZERO
+
 
 func _load_radio_favourites() -> void:
 	var config := ConfigFile.new()
