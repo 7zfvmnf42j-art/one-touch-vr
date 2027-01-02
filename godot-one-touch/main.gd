@@ -1569,6 +1569,7 @@ func _save_radio_favourites() -> void:
 
 func _update_menu_text() -> void:
 	# Kept as a no-op for older online/profile callbacks. The old menu UI is removed.
+	pass
 func _build_shop_preview() -> void:
 	var preview := Node3D.new()
 	preview.name = "ShopPlayerPreview"
