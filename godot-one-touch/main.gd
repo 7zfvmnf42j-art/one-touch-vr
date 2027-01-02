@@ -7,7 +7,7 @@ const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
 const MAGNUS_COEFFICIENT := 0.0045 # Curving force from ball spin.
 const MAX_MAGNUS_ACCELERATION := 3.5 # Keep VR shots controllable and stable.
-const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TROPHY ROOM", "TUTORIAL", "MAP SELECT", "DISCUSSION ROOM", "FRIENDS", "LEAGUES", "CREATOR HUB", "MAP: LONDON STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY", "ADMIN PANEL"]
+const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TROPHY ROOM", "TUTORIAL", "MAP SELECT", "DISCUSSION ROOM", "FRIENDS", "LEAGUES", "CREATOR HUB", "MAP: LONDON STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "CHELMSFORD CITY BADGE", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY", "ADMIN PANEL"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -106,6 +106,7 @@ var menu_nav_cooldown := 0.0
 var shop_preview_torso: MeshInstance3D
 var shop_preview_head: MeshInstance3D
 var shop_preview_hair: MeshInstance3D
+var avatar_chelmsford_badge: Sprite3D
 var bundle_open := false
 var selected_bundle := 0
 const BUNDLE_NAMES := ["STREET AVATAR", "ELITE PLAYER", "CHRISTMAS DROP", "LEGEND EDITION"]
@@ -1008,8 +1009,13 @@ func _build_avatar() -> void:
 	var collar := _capsule_visual(Vector3(0.0, 0.0, -0.19), Vector3(0.17, 0.07, 0.07), Color(0.92, 0.92, 0.88))
 	collar.rotation.x = PI / 2.0
 	avatar_torso.add_child(collar)
-	var crest := _box_visual_node(Vector3(0.09, 0.12, 0.018), Vector3(-0.14, 0.12, -0.225), Color(0.95, 0.78, 0.18))
-	avatar_torso.add_child(crest)
+	avatar_chelmsford_badge = Sprite3D.new()
+	avatar_chelmsford_badge.name = "ChelmsfordCityClubCrest"
+	avatar_chelmsford_badge.texture = load("res://chelmsford_city_badge.svg") as Texture2D
+	avatar_chelmsford_badge.pixel_size = 0.00022
+	avatar_chelmsford_badge.position = Vector3(-0.14, 0.12, -0.235)
+	avatar_chelmsford_badge.shaded = false
+	avatar_torso.add_child(avatar_chelmsford_badge)
 	var sponsor := _box_visual_node(Vector3(0.19, 0.16, 0.018), Vector3(0.055, -0.06, -0.226), Color(0.9, 0.93, 1.0))
 	avatar_torso.add_child(sponsor)
 	for sleeve in [avatar_left_sleeve, avatar_right_sleeve]:
@@ -1636,6 +1642,13 @@ func _build_locker_display() -> void:
 	vr_menu.add_child(locker_trim)
 	var handle := _box_visual_node(Vector3(0.025, 0.16, 0.035), Vector3(1.34, 0.02, -0.06), Color(0.78, 0.84, 0.92))
 	vr_menu.add_child(handle)
+	var club_badge := Sprite3D.new()
+	club_badge.name = "ChelmsfordCityLockerBadge"
+	club_badge.texture = load("res://chelmsford_city_badge.svg") as Texture2D
+	club_badge.pixel_size = 0.00052
+	club_badge.position = Vector3(1.18, 0.48, -0.045)
+	club_badge.shaded = false
+	vr_menu.add_child(club_badge)
 	var bench := _box_visual_node(Vector3(0.78, 0.10, 0.28), Vector3(-0.92, -0.69, 0.12), Color(0.10, 0.13, 0.18))
 	vr_menu.add_child(bench)
 	var bench_leg_a := _box_visual_node(Vector3(0.07, 0.34, 0.07), Vector3(-1.22, -0.91, 0.12), Color(0.055, 0.065, 0.08))
@@ -1952,6 +1965,10 @@ func _apply_selected_item() -> void:
 			if sock:
 				var sock_mat := sock.material_override as StandardMaterial3D
 				sock_mat.albedo_color = sock_colour
+	elif item_name == "CHELMSFORD CITY BADGE":
+		if avatar_chelmsford_badge:
+			avatar_chelmsford_badge.visible = true
+		creator_status = "CHELMSFORD CITY BADGE EQUIPPED"
 	elif item_name == "Captain Armband":
 		creator_status = "CAPTAIN ARMBAND EQUIPPED"
 	_update_menu_text()
