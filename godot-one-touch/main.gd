@@ -7,7 +7,7 @@ const MOVE_SPEED := 2.8
 const TURN_SPEED := 1.7
 const MAGNUS_COEFFICIENT := 0.0045 # Curving force from ball spin.
 const MAX_MAGNUS_ACCELERATION := 3.5 # Keep VR shots controllable and stable.
-const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TROPHY ROOM", "TUTORIAL", "MAP SELECT", "DISCUSSION ROOM", "FRIENDS", "LEAGUES", "CREATOR HUB", "MAP: MAIN STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY", "ADMIN PANEL"]
+const SHOP_ITEMS := ["PLAY", "LOCKER", "PROFILE", "ONE TOUCH RADIO", "SETTINGS", "SHOP", "BUNDLES", "TROPHY ROOM", "TUTORIAL", "MAP SELECT", "DISCUSSION ROOM", "FRIENDS", "LEAGUES", "CREATOR HUB", "MAP: LONDON STADIUM", "MAP: TRAINING GROUND", "MAP: CHRISTMAS CUP", "PLAY TRAINING", "MULTIPLAYER", "PLAYER PROFILE", "EDIT NAME", "CC BADGES", "VERIFIED BADGE", "HOW TO PLAY", "TAKE PHOTO", "CAMERA", "Default Kit", "Blue Home Kit", "Red Away Kit", "Black Boots", "White Boots", "Blue Boots", "Captain Armband", "Christmas Red Kit", "Christmas Green Kit", "Gold Christmas Boots", "White Socks", "Black Socks", "Red Boots", "Gold Boots", "CHELMSFORD CITY BADGE", "GRAPHICS: HIGH", "GRAPHICS: PERFORMANCE", "TURN COMFORT: SMOOTH", "TURN COMFORT: SNAP", "AUDIO: ON", "AUDIO: OFF", "CREATE ONLINE SERVER", "JOIN ONLINE SERVER", "CC APPLY", "ADMIN PANEL"]
 
 var ball: RigidBody3D
 var left_controller: XRController3D
@@ -42,10 +42,11 @@ const NAME_KEYS := ["A","B","C","D","E","F","G","H","I","J","K","L","M","N","O",
 var graphics_mode := "PERFORMANCE"
 var snap_turn := false
 var audio_enabled := true
-var active_map := "MAIN STADIUM"
+var active_map := "LONDON STADIUM"
 var snap_turn_cooldown := 0.0
 var pitch_surface: MeshInstance3D
 var map_decorations: Node3D
+var london_stadium_shell: Node3D
 var tutorial_step := -1
 const TUTORIAL_STEPS := ["MOVE: push the LEFT STICK forward and sideways.", "TURN: move the RIGHT STICK left or right.", "LEGS: move each controller to move its matching virtual foot.", "DRIBBLE: use small controlled touches with either foot.", "SHOOT: swing a foot through the ball while squeezing that side trigger.", "AIM: turn toward the target before striking.", "SKILLS: practise alternating feet and changing direction quickly.", "FINISHED: press the trigger to repeat or exit to the locker."]
 var score_label: Label3D
@@ -88,7 +89,7 @@ var multiplayer_selected := 0
 const MULTIPLAYER_MENU_ITEMS := ["CREATE ROOM", "JOIN ROOM", "BACK"]
 var map_select_open := false
 var map_selected := 0
-const MAP_MENU_ITEMS := ["MAIN STADIUM", "TRAINING GROUND", "CHRISTMAS CUP", "BACK"]
+const MAP_MENU_ITEMS := ["LONDON STADIUM", "TRAINING GROUND", "CHRISTMAS CUP", "BACK"]
 var menu_open := false
 var selected_item := 0
 var menu_was_pressed := false
@@ -105,6 +106,7 @@ var menu_nav_cooldown := 0.0
 var shop_preview_torso: MeshInstance3D
 var shop_preview_head: MeshInstance3D
 var shop_preview_hair: MeshInstance3D
+var avatar_chelmsford_badge: Sprite3D
 var bundle_open := false
 var selected_bundle := 0
 const BUNDLE_NAMES := ["STREET AVATAR", "ELITE PLAYER", "CHRISTMAS DROP", "LEGEND EDITION"]
@@ -544,6 +546,7 @@ func _build_stadium() -> void:
 	_build_pitch_details()
 	_build_advertising()
 	_build_floodlights()
+	_build_london_stadium_signature()
 	_build_goal(Vector3(0, 0, -FIELD_LENGTH / 2.0 + 0.65))
 	_build_goal(Vector3(0, 0, FIELD_LENGTH / 2.0 - 0.65))
 	_build_corner_flags()
@@ -564,6 +567,69 @@ func _build_stadium() -> void:
 	sun.directional_shadow_max_distance = 35.0
 	add_child(sun)
 
+
+func _build_london_stadium_signature() -> void:
+	# Original, Quest-friendly stadium shell inspired by London's Olympic-era bowl.
+	# This is procedural game geometry, not a copied architectural asset.
+	london_stadium_shell = Node3D.new()
+	london_stadium_shell.name = "LondonStadiumShell"
+	add_child(london_stadium_shell)
+
+	var roof_material := StandardMaterial3D.new()
+	roof_material.albedo_color = Color(0.72, 0.77, 0.82)
+	roof_material.metallic = 0.48
+	roof_material.roughness = 0.34
+	var cable_material := StandardMaterial3D.new()
+	cable_material.albedo_color = Color(0.18, 0.23, 0.29)
+	cable_material.metallic = 0.72
+	cable_material.roughness = 0.28
+	var led_material := StandardMaterial3D.new()
+	led_material.albedo_color = Color(0.02, 0.24, 0.42)
+	led_material.emission_enabled = true
+	led_material.emission = Color(0.02, 0.18, 0.34)
+	led_material.emission_energy_multiplier = 0.7
+
+	# Elliptical roof rim and radial cable supports.
+	var segments := 40
+	var previous_outer := Vector3(14.7, 6.8, 0.0)
+	for i in range(1, segments + 1):
+		var angle := TAU * float(i) / float(segments)
+		var next_outer := Vector3(cos(angle) * 14.7, 6.8, sin(angle) * 20.7)
+		_add_goal_tube(london_stadium_shell, previous_outer, next_outer, 0.22, roof_material)
+		previous_outer = next_outer
+
+	for i in range(16):
+		var angle := TAU * float(i) / 16.0
+		var outer := Vector3(cos(angle) * 14.4, 6.65, sin(angle) * 20.2)
+		var inner := Vector3(cos(angle) * 9.8, 5.35, sin(angle) * 15.2)
+		_add_goal_tube(london_stadium_shell, inner, outer, 0.055, cable_material)
+		var support_base := Vector3(cos(angle) * 12.2, 3.7, sin(angle) * 17.8)
+		_add_goal_tube(london_stadium_shell, support_base, outer, 0.10, cable_material)
+
+	# Four broad roof canopy panels give the bowl a continuous covered silhouette.
+	for side in [-1.0, 1.0]:
+		var canopy := _box_visual_node(Vector3(5.2, 0.16, 34.0), Vector3(side * 12.1, 6.35, 0.0), Color(0.58, 0.64, 0.70))
+		canopy.material_override = roof_material
+		london_stadium_shell.add_child(canopy)
+	for end in [-1.0, 1.0]:
+		var canopy := _box_visual_node(Vector3(22.0, 0.16, 4.8), Vector3(0.0, 6.25, end * 17.8), Color(0.58, 0.64, 0.70))
+		canopy.material_override = roof_material
+		london_stadium_shell.add_child(canopy)
+
+	# Matchday LED fascia and a large stadium name board at the main end.
+	var fascia := _box_visual_node(Vector3(0.12, 0.42, 30.0), Vector3(-10.65, 3.15, 0.0), Color(0.02, 0.20, 0.34))
+	fascia.material_override = led_material
+	london_stadium_shell.add_child(fascia)
+	var screen := _box_visual_node(Vector3(8.0, 2.5, 0.24), Vector3(0.0, 5.0, -19.1), Color(0.012, 0.035, 0.055))
+	london_stadium_shell.add_child(screen)
+	var screen_text := Label3D.new()
+	screen_text.text = "LONDON STADIUM"
+	screen_text.font_size = 64
+	screen_text.pixel_size = 0.006
+	screen_text.position = Vector3(0.0, 5.05, -18.94)
+	screen_text.modulate = Color(0.88, 0.94, 1.0)
+	screen_text.shaded = false
+	london_stadium_shell.add_child(screen_text)
 
 func _build_corner_flags() -> void:
 	# Four matchday corner flags add scale and colour without heavy geometry.
@@ -866,7 +932,7 @@ func _add_goal_tube(parent: Node3D, from_point: Vector3, to_point: Vector3, radi
 func _build_player_rig() -> void:
 	xr_origin = XROrigin3D.new()
 	xr_origin.name = "XROrigin3D"
-	xr_origin.position = Vector3(0, 0, 9)
+	xr_origin.position = Vector3(0, 0, 9) # Player kickoff spawn inside the London Stadium bowl.
 	add_child(xr_origin)
 	xr_camera = XRCamera3D.new()
 	xr_camera.name = "XRCamera3D"
@@ -943,8 +1009,14 @@ func _build_avatar() -> void:
 	var collar := _capsule_visual(Vector3(0.0, 0.0, -0.19), Vector3(0.17, 0.07, 0.07), Color(0.92, 0.92, 0.88))
 	collar.rotation.x = PI / 2.0
 	avatar_torso.add_child(collar)
-	var crest := _box_visual_node(Vector3(0.09, 0.12, 0.018), Vector3(-0.14, 0.12, -0.225), Color(0.95, 0.78, 0.18))
-	avatar_torso.add_child(crest)
+	avatar_chelmsford_badge = Sprite3D.new()
+	avatar_chelmsford_badge.name = "ChelmsfordCityClubCrest"
+	avatar_chelmsford_badge.texture = load("res://chelmsford_city_badge.svg") as Texture2D
+	avatar_chelmsford_badge.pixel_size = 0.00022
+	avatar_chelmsford_badge.position = Vector3(-0.14, 0.12, -0.235)
+	avatar_chelmsford_badge.shaded = false
+	avatar_chelmsford_badge.visible = false
+	avatar_torso.add_child(avatar_chelmsford_badge)
 	var sponsor := _box_visual_node(Vector3(0.19, 0.16, 0.018), Vector3(0.055, -0.06, -0.226), Color(0.9, 0.93, 1.0))
 	avatar_torso.add_child(sponsor)
 	for sleeve in [avatar_left_sleeve, avatar_right_sleeve]:
@@ -1571,6 +1643,13 @@ func _build_locker_display() -> void:
 	vr_menu.add_child(locker_trim)
 	var handle := _box_visual_node(Vector3(0.025, 0.16, 0.035), Vector3(1.34, 0.02, -0.06), Color(0.78, 0.84, 0.92))
 	vr_menu.add_child(handle)
+	var club_badge := Sprite3D.new()
+	club_badge.name = "ChelmsfordCityLockerBadge"
+	club_badge.texture = load("res://chelmsford_city_badge.svg") as Texture2D
+	club_badge.pixel_size = 0.00052
+	club_badge.position = Vector3(1.18, 0.48, -0.045)
+	club_badge.shaded = false
+	vr_menu.add_child(club_badge)
 	var bench := _box_visual_node(Vector3(0.78, 0.10, 0.28), Vector3(-0.92, -0.69, 0.12), Color(0.10, 0.13, 0.18))
 	vr_menu.add_child(bench)
 	var bench_leg_a := _box_visual_node(Vector3(0.07, 0.34, 0.07), Vector3(-1.22, -0.91, 0.12), Color(0.055, 0.065, 0.08))
@@ -1615,6 +1694,8 @@ func _apply_map_selection(map_name: String) -> void:
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	active_map = map_name
+	if london_stadium_shell:
+		london_stadium_shell.visible = map_name != "TRAINING GROUND"
 	if pitch_surface and pitch_surface.material_override is StandardMaterial3D:
 		var pitch_mat := pitch_surface.material_override as StandardMaterial3D
 		pitch_mat.albedo_color = Color(0.08, 0.34, 0.13) if map_name != "CHRISTMAS CUP" else Color(0.78, 0.84, 0.88)
@@ -1885,6 +1966,10 @@ func _apply_selected_item() -> void:
 			if sock:
 				var sock_mat := sock.material_override as StandardMaterial3D
 				sock_mat.albedo_color = sock_colour
+	elif item_name == "CHELMSFORD CITY BADGE":
+		if avatar_chelmsford_badge:
+			avatar_chelmsford_badge.visible = true
+		creator_status = "CHELMSFORD CITY BADGE EQUIPPED"
 	elif item_name == "Captain Armband":
 		creator_status = "CAPTAIN ARMBAND EQUIPPED"
 	_update_menu_text()
@@ -2182,7 +2267,9 @@ func _handle_vr_controls(delta: float) -> void:
 				map_selected = MAP_MENU_ITEMS.find(active_map)
 				if map_selected < 0:
 					map_selected = 0
-				vr_menu_card_items = ["MAIN STADIUM", "TRAINING GROUND", "CHRISTMAS CUP", "BACK", "", "", "", "", "", ""]
+				vr_menu_card_items = ["", "", "", "", "", "", "", "", "", ""]
+				for i in range(MAP_MENU_ITEMS.size()):
+					vr_menu_card_items[i] = MAP_MENU_ITEMS[i]
 				for i in range(vr_menu_cards.size()):
 					var map_card_label := vr_menu_cards[i].get_child(0) as Label3D
 					map_card_label.text = vr_menu_card_items[i]
